@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "server": "node --watch server/index.js",
+    "seed:inventory": "node server/seed-inventory.js",
     "build": "vite build",
     "preview": "vite preview"
   },

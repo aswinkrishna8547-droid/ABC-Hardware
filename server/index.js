@@ -93,6 +93,37 @@ app.post('/api/products', async (req, res, next) => {
   }
 })
 
+app.patch('/api/products/:sku', async (req, res, next) => {
+  try {
+    const allowed = ['name', 'detail', 'category', 'unit', 'stock', 'price']
+    const update = Object.fromEntries(Object.entries(req.body).filter(([key]) => allowed.includes(key)))
+    if (Object.keys(update).length === 0) return res.status(400).json({ error: 'Provide at least one editable product field.' })
+    if (update.name !== undefined && !String(update.name).trim()) return res.status(400).json({ error: 'Product name cannot be empty.' })
+    if (update.category !== undefined && !String(update.category).trim()) return res.status(400).json({ error: 'Category cannot be empty.' })
+    if (update.unit !== undefined && !String(update.unit).trim()) return res.status(400).json({ error: 'Unit cannot be empty.' })
+    if (update.stock !== undefined && (!Number.isFinite(Number(update.stock)) || Number(update.stock) < 0)) return res.status(400).json({ error: 'Stock must be a non-negative number.' })
+    if (update.price !== undefined && (!Number.isFinite(Number(update.price)) || Number(update.price) < 0)) return res.status(400).json({ error: 'Price must be a non-negative number.' })
+    if (update.name !== undefined) update.name = String(update.name).trim()
+    if (update.category !== undefined) update.category = String(update.category).trim()
+    if (update.detail !== undefined) update.detail = String(update.detail).trim()
+    if (update.unit !== undefined) update.unit = String(update.unit).trim()
+    if (update.stock !== undefined) update.stock = Number(update.stock)
+    if (update.price !== undefined) update.price = Number(update.price)
+    if (update.name) update.initials = update.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+    const product = await Product.findOneAndUpdate({ sku: req.params.sku.toUpperCase() }, { $set: update }, { new: true, runValidators: true })
+    if (!product) return res.status(404).json({ error: 'Product not found.' })
+    res.json(productJson(product))
+  } catch (error) { next(error) }
+})
+
+app.delete('/api/products/:sku', async (req, res, next) => {
+  try {
+    const product = await Product.findOneAndDelete({ sku: req.params.sku.toUpperCase() })
+    if (!product) return res.status(404).json({ error: 'Product not found.' })
+    res.json({ deleted: true, sku: product.sku })
+  } catch (error) { next(error) }
+})
+
 app.patch('/api/products/:sku/stock', async (req, res, next) => {
   try {
     const delta = Number(req.body.delta)
