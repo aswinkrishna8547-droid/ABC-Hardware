@@ -1,21 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Archive, ArrowDownToLine, ArrowUpRight, Bell, Boxes, BriefcaseBusiness,
   ChevronLeft, ChevronRight, CircleHelp, Clock3, Command,
   FilePlus2, FileText, LayoutDashboard, MoreHorizontal, PackagePlus,
   Plus, Search, Settings2, SlidersHorizontal, Sparkles,
 } from 'lucide-react'
-
-const initialProducts = [
-  { id: 'PLY-018', name: 'Marine Plywood', detail: 'Greenply · 18mm · 8 × 4 ft', category: 'Plywood', unit: 'Sheet', stock: 24, price: 2450, status: 'In stock', initials: 'MP', color: 'sand' },
-  { id: 'LAM-042', name: 'Matte Finish Laminate', detail: 'Merino · 1mm · Frost white', category: 'Laminates', unit: 'Sheet', stock: 12, price: 1150, status: 'In stock', initials: 'ML', color: 'blue' },
-  { id: 'LCK-110', name: 'Brass Door Lock', detail: 'Europa · Mortise · Antique', category: 'Fittings', unit: 'Piece', stock: 3, price: 1890, status: 'Low stock', initials: 'BL', color: 'amber' },
-  { id: 'GL-205', name: 'Glass Clamp', detail: 'Ozone · SS 304 · Square', category: 'Glass accessories', unit: 'Piece', stock: 0, price: 420, status: 'Out of stock', initials: 'GC', color: 'green' },
-  { id: 'DR-015', name: 'Teak Veneer Door', detail: 'Century · 30mm · Panelled', category: 'Doors', unit: 'Piece', stock: 8, price: 12800, status: 'In stock', initials: 'TD', color: 'rose' },
-  { id: 'BD-064', name: 'Commercial Board', detail: 'Action TESA · 18mm · 8 × 4 ft', category: 'Boards', unit: 'Sheet', stock: 16, price: 1840, status: 'In stock', initials: 'CB', color: 'violet' },
-  { id: 'HD-021', name: 'Soft Close Hinge', detail: 'Hettich · 110° · Full overlay', category: 'Fittings', unit: 'Pair', stock: 2, price: 360, status: 'Low stock', initials: 'SH', color: 'cyan' },
-  { id: 'LK-308', name: 'Digital Door Lock', detail: 'Godrej · Advantis · Graphite', category: 'Locks', unit: 'Piece', stock: 5, price: 8950, status: 'In stock', initials: 'DL', color: 'slate' },
-]
+import { api, getToken, setToken } from './api.js'
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -27,21 +17,24 @@ const money = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', cu
 
 function App() {
   const [page, setPage] = useState('Inventory')
-  const [products, setProducts] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('abc-products')) || initialProducts } catch { return initialProducts }
-  })
+  const [authUser, setAuthUser] = useState(null)
+  const [authChecked, setAuthChecked] = useState(false)
+  const [products, setProducts] = useState([])
+  const [customers, setCustomers] = useState([])
+  const [dataLoading, setDataLoading] = useState(true)
+  const [apiError, setApiError] = useState('')
+  const [productModalOpen, setProductModalOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('All categories')
   const [stockFilter, setStockFilter] = useState('All stock')
   const [stockOpen, setStockOpen] = useState(null)
   const [toast, setToast] = useState('')
   const [quote, setQuote] = useState([])
-  const [savedQuotes, setSavedQuotes] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('abc-quotes')) || [] } catch { return [] }
-  })
+  const [savedQuotes, setSavedQuotes] = useState([])
   const [quoteStep, setQuoteStep] = useState('details')
   const [quoteSearch, setQuoteSearch] = useState('')
   const [quoteDetails, setQuoteDetails] = useState({ customerName: '', address: '', phone: '', employee: 'Arun Kumar' })
+  const [loginError, setLoginError] = useState('')
 
   const categories = ['All categories', ...new Set(products.map((product) => product.category))]
   const filtered = useMemo(() => products.filter((product) => {
@@ -51,24 +44,76 @@ function App() {
     return matchesQuery && matchesCategory && matchesStock
   }), [products, query, category, stockFilter])
 
+  async function refreshData() {
+    setDataLoading(true)
+    try {
+      const [nextProducts, nextQuotes, nextCustomers] = await Promise.all([api.products(), api.quotations(), api.customers()])
+      setProducts(nextProducts)
+      setSavedQuotes(nextQuotes)
+      setCustomers(nextCustomers)
+      setApiError('')
+    } catch (error) {
+      setApiError(error.message)
+    } finally {
+      setDataLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    async function restoreSession() {
+      if (!getToken()) { setAuthChecked(true); setDataLoading(false); return }
+      try {
+        setAuthUser(await api.me())
+        await refreshData()
+      } catch {
+        setToken(null)
+      } finally { setAuthChecked(true) }
+    }
+    restoreSession()
+  }, [])
+
+  async function signIn(email, password) {
+    try {
+      const result = await api.login({ email, password })
+      setToken(result.token)
+      setAuthUser(result.user)
+      setLoginError('')
+      await refreshData()
+    } catch (error) { setLoginError(error.message) }
+  }
+  function signOut() {
+    setToken(null)
+    setAuthUser(null)
+    setProducts([])
+    setSavedQuotes([])
+    setCustomers([])
+  }
+
   function notify(message) {
     setToast(message)
     window.setTimeout(() => setToast(''), 2600)
   }
-  function saveProducts(next) {
-    setProducts(next)
-    localStorage.setItem('abc-products', JSON.stringify(next))
+  async function adjustStock(product, delta) {
+    try {
+      const updated = await api.adjustStock(product.id, delta)
+      setProducts((current) => current.map((item) => item.id === updated.id ? updated : item))
+      setStockOpen(null)
+      notify(`Stock updated for ${product.name}`)
+    } catch (error) { notify(error.message) }
   }
-  function adjustStock(product, delta) {
-    saveProducts(products.map((item) => item.id === product.id ? { ...item, stock: Math.max(0, item.stock + delta) } : item))
-    setStockOpen(null)
-    notify(`Stock updated for ${product.name}`)
+  async function createProduct(product) {
+    try {
+      const created = await api.createProduct(product)
+      setProducts((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)))
+      setProductModalOpen(false)
+      notify(`${created.name} added to inventory`)
+    } catch (error) { notify(error.message) }
   }
   function beginQuotation(product) {
     setQuote([])
     setQuoteSearch('')
     setQuoteStep('details')
-    setQuoteDetails({ customerName: '', address: '', phone: '', employee: 'Arun Kumar' })
+    setQuoteDetails({ customerName: '', address: '', phone: '', employee: authUser?.name || '' })
     if (product) setQuote([{ ...product, qty: 1, quoteUnit: product.unit }])
     setPage('New quotation')
   }
@@ -79,24 +124,22 @@ function App() {
     })
     setQuoteSearch('')
   }
-  function saveQuotation() {
-    const now = new Date()
-    const saved = { id: `Q-${now.getFullYear()}-${String(now.getTime()).slice(-5)}`, ...quoteDetails, items: quote, total: quote.reduce((sum, line) => sum + line.qty * line.price, 0), createdAt: now.toISOString(), status: 'Draft' }
-    const next = [saved, ...savedQuotes]
-    setSavedQuotes(next)
-    localStorage.setItem('abc-quotes', JSON.stringify(next))
-    setQuote([])
-    setPage('Quotations')
-    notify('Quotation saved as draft')
+  async function saveQuotation() {
+    try {
+      const saved = await api.createQuotation({
+        ...quoteDetails,
+        items: quote.map((line) => ({ productId: line.id, quantity: line.qty, unit: line.quoteUnit })),
+      })
+      setSavedQuotes((current) => [saved, ...current])
+      setCustomers(await api.customers())
+      setQuote([])
+      setPage('Quotations')
+      notify('Quotation saved to MongoDB')
+    } catch (error) { notify(error.message) }
   }
   const quoteSearchResults = products.filter((product) => `${product.name} ${product.id} ${product.detail} ${product.category}`.toLowerCase().includes(quoteSearch.toLowerCase()))
-  const customers = Object.values(savedQuotes.reduce((groups, saved) => {
-    const key = saved.phone || saved.customerName.toLowerCase()
-    if (!groups[key]) groups[key] = { name: saved.customerName, phone: saved.phone, address: saved.address, quotations: [] }
-    groups[key].quotations.push(saved)
-    return groups
-  }, {}))
-
+  if (!authChecked) return <div className="auth-loading">Checking employee sign-in…</div>
+  if (!authUser) return <LoginPage error={loginError} onLogin={signIn} />
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -108,27 +151,28 @@ function App() {
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={16} /></div><strong>Need a hand?</strong><span>Our team is here to help.</span><button onClick={() => notify('Support: hello@abchardware.in')}>Get support <ArrowUpRight size={13} /></button></div>
           <button className="nav-item settings-item" onClick={() => notify('Settings are coming soon')}><Settings2 size={17} /><span>Settings</span></button>
-          <div className="profile"><div className="avatar">AK</div><div className="profile-copy"><strong>Arun Kumar</strong><span>Store administrator</span></div><MoreHorizontal size={18} className="profile-more" /></div>
+          <div className="profile"><div className="avatar">{authUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div><div className="profile-copy"><strong>{authUser.name}</strong><span>{authUser.role}</span></div><button className="logout-button" onClick={signOut}>Sign out</button></div>
         </div>
       </aside>
 
       <main className="main-area">
-        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <span>{page}</span></div><div className="top-actions"><div className="top-date"><Clock3 size={14} /> Monday, 7 December 2026</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify('You’re all caught up')}><Bell size={17} /><i /></button><div className="top-avatar">AK</div></div></header>
+        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <span>{page}</span></div><div className="top-actions"><div className="top-date"><Clock3 size={14} /> Monday, 7 December 2026</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify('You’re all caught up')}><Bell size={17} /><i /></button><div className="top-avatar">{authUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div></div></header>
+        {apiError && <div className="global-api-error"><strong>Database API unavailable</strong><span>{apiError}</span><button onClick={refreshData}>Retry connection</button></div>}
 
         {page === 'Inventory' || page === 'Overview' ? <section className="content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div><h1>{page === 'Overview' ? 'Good morning, Arun' : 'Inventory'}</h1><p className="page-subtitle">{page === 'Overview' ? 'Here’s what’s happening at your store today.' : 'Keep track of your products, stock levels, and pricing.'}</p></div><div className="header-buttons"><button className="button button-secondary" onClick={() => notify('Inventory export is ready to configure')}><ArrowDownToLine size={15} /> Export</button><button className="button button-primary" onClick={() => notify('Add product form is coming next')}><Plus size={16} /> Add product</button></div></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div><h1>{page === 'Overview' ? 'Good morning, Arun' : 'Inventory'}</h1><p className="page-subtitle">{page === 'Overview' ? 'Here’s what’s happening at your store today.' : 'Keep track of your products, stock levels, and pricing.'}</p></div><div className="header-buttons"><button className="button button-secondary" onClick={() => notify('Inventory export is ready to configure')}><ArrowDownToLine size={15} /> Export</button><button className="button button-primary" onClick={() => setProductModalOpen(true)}><Plus size={16} /> Add product</button></div></div>
           <div className="stats-grid">
-            <StatCard label="Total products" value="248" note="Across 12 categories" icon={Boxes} tone="lavender" />
-            <StatCard label="Low stock" value={String(products.filter((p) => p.stock > 0 && p.stock <= 5).length + 9)} note="Items need attention" icon={Archive} tone="peach" alert />
-            <StatCard label="Out of stock" value={String(products.filter((p) => p.stock === 0).length + 3)} note="Review restocking" icon={PackagePlus} tone="mint" />
-            <StatCard label="Stock value" value="₹18.4L" note="At current selling price" icon={Sparkles} tone="blue" />
+            <StatCard label="Total products" value={String(products.length)} note={`Across ${categories.length - 1} categories`} icon={Boxes} tone="lavender" />
+            <StatCard label="Low stock" value={String(products.filter((p) => p.stock > 0 && p.stock <= 5).length)} note="Items need attention" icon={Archive} tone="peach" alert />
+            <StatCard label="Out of stock" value={String(products.filter((p) => p.stock === 0).length)} note="Review restocking" icon={PackagePlus} tone="mint" />
+            <StatCard label="Stock value" value={money(products.reduce((sum, p) => sum + p.stock * p.price, 0))} note="At current selling price" icon={Sparkles} tone="blue" />
           </div>
           <div className="inventory-panel">
             <div className="panel-heading"><div><h2>Product catalogue</h2><p>Manage and monitor your store inventory.</p></div><button className="button button-light" onClick={() => notify('Filters are applied below')}><SlidersHorizontal size={15} /> Filters</button></div>
             <div className="table-toolbar"><label className="search-box"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products, SKU, or brand..." /><kbd><Command size={10} /> K</kbd></label><div className="filter-group"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option>All stock</option><option>Low stock</option><option>Out of stock</option></select></div></div>
             <div className="table-scroll"><table><thead><tr><th className="product-col">PRODUCT</th><th>CATEGORY</th><th>STOCK LEVEL</th><th>UNIT PRICE</th><th>STATUS</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
               {filtered.map((product) => <tr key={product.id}><td><div className="product-cell"><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} <i>·</i> {product.detail}</span></div></div></td><td><span className="category-pill">{product.category}</span></td><td><div className="stock-cell"><strong>{product.stock}</strong><span>{product.unit}{product.stock === 1 ? '' : 's'}</span><div className="stock-track"><i className={product.stock <= 5 ? 'low' : ''} style={{ width: `${Math.min(product.stock / 30 * 100, 100)}%` }} /></div></div></td><td className="price-cell">{money(product.price)}<span> / {product.unit.toLowerCase()}</span></td><td><Status status={product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'} /></td><td><div className="row-actions"><button className="add-quote" title="Start quotation with this product" onClick={() => beginQuotation(product)}><FilePlus2 size={15} /></button><button className="more-button" title="Adjust stock" onClick={() => setStockOpen(stockOpen === product.id ? null : product.id)}><MoreHorizontal size={17} /></button>{stockOpen === product.id && <div className="stock-menu"><strong>Adjust stock</strong><button onClick={() => adjustStock(product, 1)}>＋ Add one {product.unit.toLowerCase()}</button><button onClick={() => adjustStock(product, -1)}>− Remove one {product.unit.toLowerCase()}</button></div>}</div></td></tr>)}
-              {filtered.length === 0 && <tr><td colSpan="6" className="empty-state">No products match your search.</td></tr>}
+              {filtered.length === 0 && <tr><td colSpan="6" className="empty-state">{dataLoading ? 'Loading inventory from MongoDB…' : 'No products found. Add your first product to start the inventory.'}</td></tr>}
             </tbody></table></div>
             <div className="table-footer"><span>Showing <strong>{filtered.length ? 1 : 0}–{filtered.length}</strong> of <strong>{filtered.length}</strong> products</span><div className="pagination"><button aria-label="Previous page" disabled><ChevronLeft size={15} /></button><button className="current-page">1</button><button aria-label="Next page" disabled><ChevronRight size={15} /></button></div></div>
           </div>
@@ -140,6 +184,7 @@ function App() {
         </section> : null}
       </main>
 
+      {productModalOpen && <ProductModal onClose={() => setProductModalOpen(false)} onSave={createProduct} />}
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
     </div>
   )
@@ -152,6 +197,31 @@ function StatCard({ label, value, note, icon: Icon, tone, alert }) {
 function Status({ status }) {
   const cls = status === 'In stock' ? 'status-in' : status === 'Low stock' ? 'status-low' : status === 'Draft' ? 'status-draft' : 'status-out'
   return <span className={`status ${cls}`}><i />{status}</span>
+}
+
+function LoginPage({ error, onLogin }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    setSubmitting(true)
+    await onLogin(email, password)
+    setSubmitting(false)
+  }
+  return <main className="login-shell"><form className="login-card" onSubmit={submit}><div className="brand-mark login-brand">A<span>.</span></div><div className="eyebrow">ABC HARDWARE · WAYANAD</div><h1>Employee sign in</h1><p>Sign in to access inventory, quotations, and customer records.</p><label className="field-label">Email address<input type="email" required autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" /></label><label className="field-label">Password<input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" /></label>{error && <div className="login-error">{error}</div>}<button className="button button-primary login-submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button></form></main>
+}
+
+function ProductModal({ onClose, onSave }) {
+  const [form, setForm] = useState({ sku: '', name: '', detail: '', category: '', unit: 'Piece', stock: '0', price: '0' })
+  const [saving, setSaving] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    setSaving(true)
+    await onSave({ ...form, stock: Number(form.stock), price: Number(form.price) })
+    setSaving(false)
+  }
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><form className="product-modal" onSubmit={submit}><header className="modal-header"><div><div className="eyebrow">INVENTORY</div><h2>Add a product</h2></div><button type="button" className="icon-button close-button" onClick={onClose}>×</button></header><div className="product-form-grid"><label className="field-label">SKU / item code *<input required value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} placeholder="e.g. PLY-018" /></label><label className="field-label">Product name *<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Product name" /></label><label className="field-label full-field">Brand, size, or description<input value={form.detail} onChange={(event) => setForm({ ...form, detail: event.target.value })} placeholder="e.g. Greenply · 18mm · 8 × 4 ft" /></label><label className="field-label">Category *<input required value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} placeholder="e.g. Plywood" /></label><label className="field-label">Unit type *<select required value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}>{['Piece', 'Pair', 'Sheet', 'Box', 'Metre', 'Square foot'].map((unit) => <option key={unit}>{unit}</option>)}</select></label><label className="field-label">Opening stock *<input type="number" min="0" step="0.01" required value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} /></label><label className="field-label">Selling price per unit *<input type="number" min="0" step="0.01" required value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></label></div><footer className="modal-footer"><span>Saved directly to MongoDB</span><div><button type="button" className="button button-secondary" onClick={onClose}>Cancel</button><button className="button button-primary" disabled={saving}>{saving ? 'Saving…' : 'Add to inventory'}</button></div></footer></form></div>
 }
 
 function QuotationHistory({ quotes, onCreate }) {

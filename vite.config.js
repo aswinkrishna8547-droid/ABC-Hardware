@@ -7,4 +7,9 @@ export default defineConfig({
   // Keep the root path when developing locally.
   base: process.env.GITHUB_ACTIONS === 'true' ? '/ABC-Hardware/' : '/',
   plugins: [react(), tailwindcss()],
+  server: {
+    proxy: {
+      '/api': 'http://localhost:4000',
+    },
+  },
 })
