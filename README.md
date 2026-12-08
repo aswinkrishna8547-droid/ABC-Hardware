@@ -21,7 +21,7 @@ The app sends all database requests through the API. MongoDB credentials belong 
 
 ## Deploy to Vercel
 
-The Vercel Function in `api/[...path].js` serves the Express API at the same origin under `/api/*`. The Vite frontend can therefore call `/api` without a `VITE_API_URL` setting.
+The Vercel Functions in `api/` serve the Express API at the same origin under `/api/*`. The Vite frontend can therefore call `/api` without a `VITE_API_URL` setting.
 
 In the Vercel project settings, add these server-side environment variables for Production and Preview:
 
