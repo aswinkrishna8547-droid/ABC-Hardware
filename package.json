@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start": "node server/index.js",
     "server": "node --watch server/index.js",
     "seed:inventory": "node server/seed-inventory.js",
     "build": "vite build",
