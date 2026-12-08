@@ -1,10 +1,9 @@
-import { app, connectDatabase, ensureAdminAccount } from '../server/app.js'
+import { app, connectDatabase } from '../server/app.js'
 
 export function createApiHandler(resolvePath) {
   return async function handler(req, res) {
     try {
       await connectDatabase()
-      await ensureAdminAccount()
       const resolvedPath = typeof resolvePath === 'function' ? resolvePath(req) : resolvePath
       const original = new URL(req.url || '/', 'http://vercel.internal')
       req.url = `${resolvedPath}${original.search}`

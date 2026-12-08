@@ -1,9 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import mongoose from 'mongoose'
-import bcrypt from 'bcryptjs'
-import jwt from 'jsonwebtoken'
-import { Customer, Product, Quotation, User } from './models.js'
+import { Customer, Product, Quotation } from './models.js'
 
 const app = express()
 const allowedOrigins = (process.env.CLIENT_ORIGINS || 'http://localhost:5173')
@@ -49,39 +47,6 @@ const quoteJson = (quote) => ({
 })
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' }))
-
-app.post('/api/auth/login', async (req, res, next) => {
-  try {
-    const password = String(req.body.password || '')
-    const users = await User.find().select('name email role passwordHash').lean()
-    const matches = []
-    for (const user of users) {
-      if (await bcrypt.compare(password, user.passwordHash)) matches.push(user)
-    }
-    if (matches.length !== 1) return res.status(401).json({ error: 'Password is incorrect or is shared by multiple employee accounts.' })
-    const user = matches[0]
-    const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '8h' })
-    res.json({ token, user: { name: user.name, email: user.email, role: user.role } })
-  } catch (error) { next(error) }
-})
-
-async function requireAuth(req, res, next) {
-  try {
-    const token = req.headers.authorization?.startsWith('Bearer ')
-      ? req.headers.authorization.slice(7)
-      : ''
-    if (!token) return res.status(401).json({ error: 'Please sign in to continue.' })
-    const payload = jwt.verify(token, process.env.JWT_SECRET)
-    req.user = await User.findById(payload.sub).select('name email role').lean()
-    if (!req.user) return res.status(401).json({ error: 'Your sign-in has expired. Please sign in again.' })
-    next()
-  } catch {
-    res.status(401).json({ error: 'Your sign-in has expired. Please sign in again.' })
-  }
-}
-
-app.use('/api', (req, res, next) => req.path === '/health' || req.path === '/auth/login' ? next() : requireAuth(req, res, next))
-app.get('/api/auth/me', (req, res) => res.json({ name: req.user.name, email: req.user.email, role: req.user.role }))
 
 app.get('/api/products', async (_req, res, next) => {
   try {
@@ -227,7 +192,6 @@ app.use((error, _req, res, _next) => {
 let mongoConnectionPromise
 export async function connectDatabase() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is not configured.')
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be at least 32 characters.')
   if (mongoose.connection.readyState === 1) return mongoose.connection
   if (!mongoConnectionPromise) {
     mongoConnectionPromise = mongoose.connect(process.env.MONGODB_URI).catch((error) => {
@@ -236,27 +200,6 @@ export async function connectDatabase() {
     })
   }
   return mongoConnectionPromise
-}
-
-let adminBootstrapPromise
-export async function ensureAdminAccount() {
-  if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) return
-  if (!adminBootstrapPromise) {
-    adminBootstrapPromise = (async () => {
-      const email = process.env.ADMIN_EMAIL.trim().toLowerCase()
-      if (await User.exists({ email })) return
-      const passwordHash = await bcrypt.hash(process.env.ADMIN_PASSWORD, 12)
-      try {
-        await User.create({ name: process.env.ADMIN_NAME || 'Store Administrator', email, passwordHash, role: 'admin' })
-      } catch (error) {
-        if (error.code !== 11000) throw error
-      }
-    })().catch((error) => {
-      adminBootstrapPromise = null
-      throw error
-    })
-  }
-  return adminBootstrapPromise
 }
 
 export { app }

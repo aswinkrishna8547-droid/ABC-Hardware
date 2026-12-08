@@ -5,7 +5,7 @@ import {
   FilePlus2, FileText, LayoutDashboard, MoreHorizontal, PackagePlus,
   Plus, Search, Settings2, SlidersHorizontal, Sparkles,
 } from 'lucide-react'
-import { api, getToken, setToken } from './api.js'
+import { api } from './api.js'
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
@@ -18,8 +18,6 @@ const money = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', cu
 function App() {
   const [page, setPage] = useState('Inventory')
   const [inventoryPage, setInventoryPage] = useState(1)
-  const [authUser, setAuthUser] = useState(null)
-  const [authChecked, setAuthChecked] = useState(false)
   const [products, setProducts] = useState([])
   const [customers, setCustomers] = useState([])
   const [dataLoading, setDataLoading] = useState(true)
@@ -36,8 +34,7 @@ function App() {
   const [savedQuotes, setSavedQuotes] = useState([])
   const [quoteStep, setQuoteStep] = useState('details')
   const [quoteSearch, setQuoteSearch] = useState('')
-  const [quoteDetails, setQuoteDetails] = useState({ customerName: '', address: '', phone: '', employee: 'Arun Kumar' })
-  const [loginError, setLoginError] = useState('')
+  const [quoteDetails, setQuoteDetails] = useState({ customerName: '', address: '', phone: '', employee: '' })
 
   const categories = ['All categories', ...new Set(products.map((product) => product.category))]
   const filtered = useMemo(() => products.filter((product) => {
@@ -68,35 +65,7 @@ function App() {
     }
   }
 
-  useEffect(() => {
-    async function restoreSession() {
-      if (!getToken()) { setAuthChecked(true); setDataLoading(false); return }
-      try {
-        setAuthUser(await api.me())
-        await refreshData()
-      } catch {
-        setToken(null)
-      } finally { setAuthChecked(true) }
-    }
-    restoreSession()
-  }, [])
-
-  async function signIn(password) {
-    try {
-      const result = await api.login({ password })
-      setToken(result.token)
-      setAuthUser(result.user)
-      setLoginError('')
-      await refreshData()
-    } catch (error) { setLoginError(error.message) }
-  }
-  function signOut() {
-    setToken(null)
-    setAuthUser(null)
-    setProducts([])
-    setSavedQuotes([])
-    setCustomers([])
-  }
+  useEffect(() => { refreshData() }, [])
 
   function notify(message) {
     setToast(message)
@@ -146,7 +115,7 @@ function App() {
     setQuote([])
     setQuoteSearch('')
     setQuoteStep('details')
-    setQuoteDetails({ customerName: '', address: '', phone: '', employee: authUser?.name || '' })
+    setQuoteDetails({ customerName: '', address: '', phone: '', employee: '' })
     if (product) setQuote([{ ...product, qty: 1, quoteUnit: product.unit }])
     setPage('New quotation')
   }
@@ -171,8 +140,6 @@ function App() {
     } catch (error) { notify(error.message) }
   }
   const quoteSearchResults = products.filter((product) => `${product.name} ${product.id} ${product.detail} ${product.category}`.toLowerCase().includes(quoteSearch.toLowerCase()))
-  if (!authChecked) return <div className="auth-loading">Checking employee sign-in…</div>
-  if (!authUser) return <LoginPage error={loginError} onLogin={signIn} />
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -184,16 +151,16 @@ function App() {
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={16} /></div><strong>Need a hand?</strong><span>Our team is here to help.</span><button onClick={() => notify('Support: hello@abchardware.in')}>Get support <ArrowUpRight size={13} /></button></div>
           <button className="nav-item settings-item" onClick={() => notify('Settings are coming soon')}><Settings2 size={17} /><span>Settings</span></button>
-          <div className="profile"><div className="avatar">{authUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div><div className="profile-copy"><strong>{authUser.name}</strong><span>{authUser.role}</span></div><button className="logout-button" onClick={signOut}>Sign out</button></div>
+          <div className="profile"><div className="avatar">ABC</div><div className="profile-copy"><strong>ABC Hardware</strong><span>Store workspace</span></div></div>
         </div>
       </aside>
 
       <main className="main-area">
-        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <span>{page}</span></div><div className="top-actions"><div className="top-date"><Clock3 size={14} /> Monday, 7 December 2026</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify('You’re all caught up')}><Bell size={17} /><i /></button><div className="top-avatar">{authUser.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div></div></header>
+        <header className="topbar"><div className="breadcrumb">Workspace <ChevronRight size={14} /> <span>{page}</span></div><div className="top-actions"><div className="top-date"><Clock3 size={14} /> Monday, 7 December 2026</div><button className="icon-button notification" aria-label="Notifications" onClick={() => notify('You’re all caught up')}><Bell size={17} /><i /></button><div className="top-avatar">ABC</div></div></header>
         {apiError && <div className="global-api-error"><strong>Database API unavailable</strong><span>{apiError}</span><button onClick={refreshData}>Retry connection</button></div>}
 
         {page === 'Overview' ? <section className="content overview-page">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div><h1>Good morning, {authUser.name.split(' ')[0]}</h1><p className="page-subtitle">Here’s what’s happening at your store today.</p></div><div className="header-buttons"><button className="button button-secondary" onClick={() => setPage('Inventory')}><Boxes size={15} /> Open inventory</button><button className="button button-primary" onClick={() => beginQuotation()}><Plus size={16} /> New quotation</button></div></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div><h1>Good morning, team</h1><p className="page-subtitle">Here’s what’s happening at your store today.</p></div><div className="header-buttons"><button className="button button-secondary" onClick={() => setPage('Inventory')}><Boxes size={15} /> Open inventory</button><button className="button button-primary" onClick={() => beginQuotation()}><Plus size={16} /> New quotation</button></div></div>
           <div className="stats-grid">
             <StatCard label="Total products" value={String(products.length)} note={`Across ${categories.length - 1} categories`} icon={Boxes} tone="lavender" />
             <StatCard label="Low stock" value={String(products.filter((p) => p.stock > 0 && p.stock <= 5).length)} note="Items need attention" icon={Archive} tone="peach" alert />
@@ -235,18 +202,6 @@ function StatCard({ label, value, note, icon: Icon, tone, alert }) {
 function Status({ status }) {
   const cls = status === 'In stock' ? 'status-in' : status === 'Low stock' ? 'status-low' : status === 'Draft' ? 'status-draft' : 'status-out'
   return <span className={`status ${cls}`}><i />{status}</span>
-}
-
-function LoginPage({ error, onLogin }) {
-  const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  async function submit(event) {
-    event.preventDefault()
-    setSubmitting(true)
-    await onLogin(password)
-    setSubmitting(false)
-  }
-  return <main className="login-shell"><form className="login-card" onSubmit={submit}><div className="brand-mark login-brand">A<span>.</span></div><div className="eyebrow">ABC HARDWARE · WAYANAD</div><h1>Employee sign in</h1><p>Enter your employee password to access inventory, quotations, and customer records.</p><label className="field-label">Password<input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" /></label>{error && <div className="login-error">{error}</div>}<button className="button button-primary login-submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button></form></main>
 }
 
 function ProductModal({ product, onClose, onSave }) {
