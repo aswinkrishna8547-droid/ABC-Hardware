@@ -81,9 +81,9 @@ function App() {
     restoreSession()
   }, [])
 
-  async function signIn(email, password) {
+  async function signIn(password) {
     try {
-      const result = await api.login({ email, password })
+      const result = await api.login({ password })
       setToken(result.token)
       setAuthUser(result.user)
       setLoginError('')
@@ -238,16 +238,15 @@ function Status({ status }) {
 }
 
 function LoginPage({ error, onLogin }) {
-  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   async function submit(event) {
     event.preventDefault()
     setSubmitting(true)
-    await onLogin(email, password)
+    await onLogin(password)
     setSubmitting(false)
   }
-  return <main className="login-shell"><form className="login-card" onSubmit={submit}><div className="brand-mark login-brand">A<span>.</span></div><div className="eyebrow">ABC HARDWARE · WAYANAD</div><h1>Employee sign in</h1><p>Sign in to access inventory, quotations, and customer records.</p><label className="field-label">Email address<input type="email" required autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@company.com" /></label><label className="field-label">Password<input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" /></label>{error && <div className="login-error">{error}</div>}<button className="button button-primary login-submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button></form></main>
+  return <main className="login-shell"><form className="login-card" onSubmit={submit}><div className="brand-mark login-brand">A<span>.</span></div><div className="eyebrow">ABC HARDWARE · WAYANAD</div><h1>Employee sign in</h1><p>Enter your employee password to access inventory, quotations, and customer records.</p><label className="field-label">Password<input type="password" required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" /></label>{error && <div className="login-error">{error}</div>}<button className="button button-primary login-submit" disabled={submitting}>{submitting ? 'Signing in…' : 'Sign in'}</button></form></main>
 }
 
 function ProductModal({ product, onClose, onSave }) {
