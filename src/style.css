@@ -33,3 +33,36 @@ EOF
 @media(forced-colors:active){.status,.nav-item.active,.button-primary,.button-danger{forced-color-adjust:auto}.status i,.live-dot{display:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid Highlight}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 .inventory-page th{font-size:12px}.inventory-page .product-info span{font-size:12px}.inventory-page .category-pill{font-size:12px}.inventory-page .status{font-size:12px;min-height:30px;padding:4px 9px}.search-box kbd{font-size:11px;height:24px;padding:0 7px}@media(max-width:760px){.inventory-page th{font-size:11px}.inventory-page .product-info span{font-size:10px}.inventory-page .status{font-size:11px;min-height:27px;padding:3px 7px}.inventory-page .category-pill{font-size:10px}}
+.inventory-page .table-scroll,.history-page .table-scroll{min-width:0}
+@media(max-width:760px){
+  .history-page .welcome-row{flex-direction:column;align-items:flex-start}
+  .history-page .welcome-row>.button{align-self:flex-start}
+  .inventory-page .inventory-panel>.panel-heading{align-items:stretch;flex-direction:column;gap:12px}
+  .inventory-page .filter-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .inventory-page .filter-group select{width:100%;max-width:none;min-width:0}
+  .inventory-page .table-scroll,.history-page .table-scroll{overflow:visible;width:100%;max-width:100%}
+  .inventory-page .table-scroll table,.history-page .table-scroll table{display:block;width:100%;min-width:0;white-space:normal;table-layout:fixed}
+  .inventory-page .table-scroll thead,.history-page .table-scroll thead{display:none}
+  .inventory-page .table-scroll tbody,.history-page .table-scroll tbody{display:grid;gap:11px;padding:10px}
+  .inventory-page .table-scroll tr,.history-page .table-scroll tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;border:1px solid #d7ded9;border-radius:10px;background:#fff;overflow:visible}
+  .inventory-page .table-scroll td,.history-page .table-scroll td{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:7px;width:auto;min-width:0;height:auto;min-height:57px;padding:11px 12px!important;white-space:normal;overflow-wrap:anywhere;border-bottom:1px solid #edf0ed;font-size:13px}
+  .inventory-page .table-scroll td::before,.history-page .table-scroll td::before{content:attr(data-label);font-size:10px;font-weight:700;letter-spacing:.65px;text-transform:uppercase;color:#59645d}
+  .inventory-page .table-scroll td.product-column,.history-page .table-scroll td[data-label="Quote number"],.history-page .table-scroll td[data-label="Customer"],.history-page .table-scroll td[data-label="Address"]{grid-column:1/-1}
+  .inventory-page .table-scroll td.product-column{padding-left:12px!important}
+  .inventory-page .product-cell{width:100%;min-width:0;gap:10px}
+  .inventory-page .product-info{min-width:0}
+  .inventory-page .product-info strong,.inventory-page .product-info span{white-space:normal;overflow-wrap:anywhere}
+  .inventory-page .stock-cell{width:100%;max-width:none;grid-template-columns:auto 1fr}
+  .inventory-page .stock-cell .stock-track{width:100%}
+  .inventory-page .price-cell span{display:inline;font-size:11px}
+  .inventory-page .table-scroll td.actions-column{grid-column:1/-1;align-items:flex-start;min-height:54px}
+  .inventory-page .row-actions{width:100%;gap:9px}
+  .inventory-page .row-actions button{width:40px;height:40px}
+  .inventory-page .stock-menu{left:0;right:auto;z-index:5}
+  .history-page .table-scroll td[data-label="Customer"] .history-customer{min-width:0;white-space:normal}
+  .history-page .table-scroll td[data-label="Address"]{grid-column:1/-1}
+  .history-page .table-scroll td[data-label="Address"]::after{content:none}
+  .history-page .address-cell{overflow-wrap:anywhere}
+  .inventory-page .table-scroll td.empty-state{grid-column:1/-1;align-items:center;text-align:center}
+  .inventory-page .table-scroll tbody:has(>tr:only-child>td.empty-state){padding:10px}
+}
