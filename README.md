@@ -19,8 +19,17 @@ The app sends all database requests through the API. MongoDB credentials belong 
 - Use the Atlas connection string as `MONGODB_URI`; replace the database name in the URI.
 - Keep `JWT_SECRET` and the initial admin password private. The API requires employee sign-in before returning customer or quotation data.
 
-## Deployment
+## Deploy to Vercel
 
-GitHub Pages hosts only the frontend. Deploy `server/` to a Node.js backend host and configure `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `PORT`, and `CLIENT_ORIGINS` there. Set the GitHub repository variable `VITE_API_URL` to the backend's public HTTPS URL. The Pages workflow builds the frontend with that variable and deploys it.
+The Vercel Function in `api/[...path].js` serves the Express API at the same origin under `/api/*`. The Vite frontend can therefore call `/api` without a `VITE_API_URL` setting.
+
+In the Vercel project settings, add these server-side environment variables for Production and Preview:
+
+- `MONGODB_URI`: the Atlas connection string for this app database.
+- `JWT_SECRET`: a random secret with at least 32 characters.
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD`: used to create the first admin only if it does not already exist in MongoDB.
+- `ADMIN_NAME`: optional display name for the initial admin.
+
+Do not prefix these values with `VITE_`, and never commit them. If Atlas has an IP access list, allow the Vercel function's outbound access. Redeploy after adding or changing environment variables.
 
 The initial admin user is created only when the configured admin email does not already exist. To change an existing user's password, use a password-management flow or update the user record securely in the database.

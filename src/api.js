@@ -1,4 +1,6 @@
-const apiRoot = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+// The Vercel Function and Vite frontend share the same origin. Local requests
+// use Vite's /api proxy, so the browser always calls the current site origin.
+const apiRoot = ''
 const tokenKey = 'abc-session-token'
 
 export const getToken = () => localStorage.getItem(tokenKey)
