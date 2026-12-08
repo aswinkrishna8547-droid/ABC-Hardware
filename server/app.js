@@ -52,14 +52,10 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, database: mongoose.co
 
 app.post('/api/auth/login', async (req, res, next) => {
   try {
+    const email = String(req.body.email || '').trim().toLowerCase()
     const password = String(req.body.password || '')
-    const users = await User.find().select('name email role passwordHash').lean()
-    const matches = []
-    for (const user of users) {
-      if (await bcrypt.compare(password, user.passwordHash)) matches.push(user)
-    }
-    if (matches.length !== 1) return res.status(401).json({ error: 'Password is incorrect or is shared by multiple employee accounts.' })
-    const user = matches[0]
+    const user = await User.findOne({ email })
+    if (!user || !(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ error: 'Email or password is incorrect.' })
     const token = jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '8h' })
     res.json({ token, user: { name: user.name, email: user.email, role: user.role } })
   } catch (error) { next(error) }

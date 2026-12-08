@@ -8,7 +8,7 @@ React/Vite frontend with an Express API and MongoDB Atlas storage for products, 
 2. Set `MONGODB_URI` to the connection string for your Atlas database. Set a private `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and a random `JWT_SECRET` with at least 32 characters.
 3. In one terminal, run `npm run server`.
 4. In another terminal, run `npm run dev` and open the local URL Vite prints.
-5. Sign in with the admin password from `.env`. The first server startup creates that admin account if it does not exist yet. Sign-in requires a unique password for each employee account.
+5. Sign in with the admin email and password from `.env`. The first server startup creates that admin account if it does not exist yet.
 
 The app sends all database requests through the API. MongoDB credentials belong only in the backend `.env` or the backend host's secret settings. Never add them to `VITE_*` variables or commit `.env`.
 
@@ -32,4 +32,4 @@ In the Vercel project settings, add these server-side environment variables for 
 
 Do not prefix these values with `VITE_`, and never commit them. If Atlas has an IP access list, allow the Vercel function's outbound access. Redeploy after adding or changing environment variables.
 
-The initial admin user is created only when the configured admin email does not already exist. The email remains an account identifier for setup and administration, but employees sign in using their password. Each employee account must have a unique password. To change an existing user's password, use a password-management flow or update the user record securely in the database.
+The initial admin user is created only when the configured admin email does not already exist. To change an existing user's password, use a password-management flow or update the user record securely in the database.
