@@ -29,7 +29,7 @@ const quotationSchema = new mongoose.Schema({
     productSku: { type: String, required: true },
     name: { type: String, required: true },
     detail: { type: String, default: '' },
-    quantity: { type: Number, required: true, min: 0.01 },
+    quantity: { type: Number, required: true, min: 1, validate: { validator: Number.isInteger, message: 'Quantity must be a whole number.' } },
     unit: { type: String, required: true },
     unitPrice: { type: Number, required: true, min: 0 },
     lineTotal: { type: Number, required: true, min: 0 },

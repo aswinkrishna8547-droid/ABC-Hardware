@@ -139,8 +139,8 @@ app.post('/api/quotations', async (req, res, next) => {
     let result
     await session.withTransaction(async () => {
       const skus = [...new Set(items.map((item) => String(item.productId || '').toUpperCase()))]
-      if (skus.some((sku) => !sku) || items.some((item) => !Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0)) {
-        const error = new Error('Each quote line needs a product and a quantity greater than zero.')
+      if (skus.some((sku) => !sku) || items.some((item) => !Number.isInteger(Number(item.quantity)) || Number(item.quantity) < 1)) {
+        const error = new Error('Each quote line needs a product and a whole-number quantity greater than zero.')
         error.status = 400
         throw error
       }
