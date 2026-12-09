@@ -1,0 +1,11 @@
+.product-cell-action {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.product-cell-action:hover .product-info strong { color: #245b40; text-decoration: underline; }
+.product-cell-action:focus-visible { border-radius: 4px; outline: 2px solid #80a38c; outline-offset: 3px; }

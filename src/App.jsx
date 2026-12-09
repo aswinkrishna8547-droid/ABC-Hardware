@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   Archive, ArrowDownToLine, ArrowUpRight, Bell, Boxes, BriefcaseBusiness,
   ChevronLeft, ChevronRight, CircleHelp, Clock3, Command,
-  FilePlus2, FileText, LayoutDashboard, MoreHorizontal, PackagePlus,
+  Eye, EyeOff, FilePlus2, FileText, LayoutDashboard, MoreHorizontal, PackagePlus,
   Plus, Search, Settings2, SlidersHorizontal, Sparkles,
 } from 'lucide-react'
 import { api } from './api.js'
@@ -29,6 +29,10 @@ function App() {
   const [category, setCategory] = useState('All categories')
   const [stockFilter, setStockFilter] = useState('All stock')
   const [stockOpen, setStockOpen] = useState(null)
+  const [overviewGateOpen, setOverviewGateOpen] = useState(false)
+  const [overviewPassword, setOverviewPassword] = useState('')
+  const [overviewGateError, setOverviewGateError] = useState('')
+  const [overviewGateSubmitting, setOverviewGateSubmitting] = useState(false)
   const [toast, setToast] = useState('')
   const [quote, setQuote] = useState([])
   const [savedQuotes, setSavedQuotes] = useState([])
@@ -49,6 +53,14 @@ function App() {
 
   useEffect(() => { setInventoryPage(1) }, [query, category, stockFilter])
   useEffect(() => { if (inventoryPage > pageCount) setInventoryPage(pageCount) }, [inventoryPage, pageCount])
+  useEffect(() => {
+    if (stockOpen === null) return undefined
+    const closeMenuOnOutsideClick = (event) => {
+      if (!event.target.closest?.('.row-actions')) setStockOpen(null)
+    }
+    document.addEventListener('pointerdown', closeMenuOnOutsideClick)
+    return () => document.removeEventListener('pointerdown', closeMenuOnOutsideClick)
+  }, [stockOpen])
 
   async function refreshData() {
     setDataLoading(true)
@@ -66,6 +78,31 @@ function App() {
   }
 
   useEffect(() => { refreshData() }, [])
+
+  function navigateToPage(label) {
+    if (label === 'Overview') {
+      setOverviewPassword('')
+      setOverviewGateError('')
+      setOverviewGateOpen(true)
+      return
+    }
+    setPage(label)
+  }
+  async function unlockOverview(event) {
+    event.preventDefault()
+    setOverviewGateSubmitting(true)
+    setOverviewGateError('')
+    try {
+      await api.checkOverviewPassword(overviewPassword)
+      setPage('Overview')
+      setOverviewGateOpen(false)
+      setOverviewPassword('')
+    } catch (error) {
+      setOverviewGateError(error.message)
+    } finally {
+      setOverviewGateSubmitting(false)
+    }
+  }
 
   function notify(message) {
     setToast(message)
@@ -112,6 +149,7 @@ function App() {
     } catch (error) { notify(error.message) }
   }
   function beginQuotation(product) {
+    setStockOpen(null)
     setQuote([])
     setQuoteSearch('')
     setQuoteStep('items')
@@ -146,7 +184,7 @@ function App() {
         <div className="brand-lockup"><div className="brand-mark">A<span>.</span></div><div><div className="brand-name">ABC Hardware</div><div className="brand-location">WAYANAD, KERALA</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="nav-list">
-          {navItems.map(({ label, icon: Icon, count }) => <button key={label} className={`nav-item ${page === label ? 'active' : ''}`} onClick={() => setPage(label)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Quotations' ? <span className="nav-count">{savedQuotes.length}</span> : label === 'Inventory' ? <span className="nav-count">{products.length}</span> : count && <span className="nav-count">{count}</span>}</button>)}
+          {navItems.map(({ label, icon: Icon, count }) => <button key={label} className={`nav-item ${page === label ? 'active' : ''}`} onClick={() => navigateToPage(label)}><Icon size={17} strokeWidth={1.8} /><span>{label}</span>{label === 'Quotations' ? <span className="nav-count">{savedQuotes.length}</span> : label === 'Inventory' ? <span className="nav-count">{products.length}</span> : count && <span className="nav-count">{count}</span>}</button>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={16} /></div><strong>Need a hand?</strong><span>Our team is here to help.</span><button onClick={() => notify('Support: hello@abchardware.in')}>Get support <ArrowUpRight size={13} /></button></div>
@@ -175,7 +213,7 @@ function App() {
           <div className="inventory-panel">
             <div className="panel-heading"><div><h2>Product catalogue</h2><p>{filtered.length} {filtered.length === 1 ? 'product' : 'products'} found</p></div><div className="filter-group"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option>All stock</option><option>Low stock</option><option>Out of stock</option></select></div></div>
             <div className="table-scroll"><table><thead><tr><th className="product-col">PRODUCT</th><th className="category-column">CATEGORY</th><th className="stock-column">STOCK LEVEL</th><th className="price-column">UNIT PRICE</th><th className="status-column">STATUS</th><th className="actions-column"><span className="sr-only">Actions</span></th></tr></thead><tbody>
-              {paginatedProducts.map((product) => <tr key={product.id}><td data-label="Product" className="product-column"><div className="product-cell"><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} <i>·</i> {product.detail}</span></div></div></td><td data-label="Category" className="category-column"><span className="category-pill">{product.category}</span></td><td data-label="Stock level" className="stock-column"><div className="stock-cell"><strong>{product.stock}</strong><span>{product.unit}{product.stock === 1 ? '' : 's'}</span><div className="stock-track"><i className={product.stock <= 5 ? 'low' : ''} style={{ width: `${Math.min(product.stock / 30 * 100, 100)}%` }} /></div></div></td><td data-label="Unit price" className="price-cell price-column">{money(product.price)}<span> / {product.unit.toLowerCase()}</span></td><td data-label="Status" className="status-column"><Status status={product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'} /></td><td data-label="Actions" className="actions-column"><div className="row-actions"><button className="add-quote" title="Start quotation with this product" onClick={() => beginQuotation(product)}><FilePlus2 size={15} /></button><button className="more-button" title="Product actions" onClick={() => setStockOpen(stockOpen === product.id ? null : product.id)}><MoreHorizontal size={17} /></button>{stockOpen === product.id && <div className="stock-menu"><button onClick={() => openProductEditor(product)}>Edit product</button><strong>Adjust stock</strong><button onClick={() => adjustStock(product, 1)}>＋ Add one {product.unit.toLowerCase()}</button><button onClick={() => adjustStock(product, -1)}>− Remove one {product.unit.toLowerCase()}</button><div className="menu-divider" /><button className="delete-action" onClick={() => { setStockOpen(null); setProductToDelete(product) }}>Remove product</button></div>}</div></td></tr>)}
+              {paginatedProducts.map((product) => <tr key={product.id}><td data-label="Product" className="product-column"><button type="button" className="product-cell product-cell-action" aria-label={`Create a quotation with ${product.name}`} title="Create a quotation with this product" onClick={() => beginQuotation(product)}><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} <i>·</i> {product.detail}</span></div></button></td><td data-label="Category" className="category-column"><span className="category-pill">{product.category}</span></td><td data-label="Stock level" className="stock-column"><div className="stock-cell"><strong>{product.stock}</strong><span>{product.unit}{product.stock === 1 ? '' : 's'}</span><div className="stock-track"><i className={product.stock <= 5 ? 'low' : ''} style={{ width: `${Math.min(product.stock / 30 * 100, 100)}%` }} /></div></div></td><td data-label="Unit price" className="price-cell price-column">{money(product.price)}<span> / {product.unit.toLowerCase()}</span></td><td data-label="Status" className="status-column"><Status status={product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'} /></td><td data-label="Actions" className="actions-column"><div className="row-actions"><button className="add-quote" title="Start quotation with this product" onClick={() => beginQuotation(product)}><FilePlus2 size={15} /></button><button className="more-button" title="Product actions" onClick={() => setStockOpen(stockOpen === product.id ? null : product.id)}><MoreHorizontal size={17} /></button>{stockOpen === product.id && <div className="stock-menu"><button onClick={() => openProductEditor(product)}>Edit product</button><strong>Adjust stock</strong><button onClick={() => adjustStock(product, 1)}>＋ Add one {product.unit.toLowerCase()}</button><button onClick={() => adjustStock(product, -1)}>− Remove one {product.unit.toLowerCase()}</button><div className="menu-divider" /><button className="delete-action" onClick={() => { setStockOpen(null); setProductToDelete(product) }}>Remove product</button></div>}</div></td></tr>)}
               {filtered.length === 0 && <tr><td colSpan="6" className="empty-state">{dataLoading ? 'Loading inventory from MongoDB…' : 'No products found. Add your first product to start the inventory.'}</td></tr>}
             </tbody></table></div>
             <div className="table-footer"><span>Showing <strong>{filtered.length ? (inventoryPage - 1) * pageSize + 1 : 0}–{Math.min(inventoryPage * pageSize, filtered.length)}</strong> of <strong>{filtered.length}</strong> products</span><div className="pagination"><button aria-label="Previous page" onClick={() => setInventoryPage((current) => Math.max(1, current - 1))} disabled={inventoryPage <= 1}><ChevronLeft size={15} /></button><span className="page-indicator">Page {inventoryPage} of {pageCount}</span><button aria-label="Next page" onClick={() => setInventoryPage((current) => Math.min(pageCount, current + 1))} disabled={inventoryPage >= pageCount}><ChevronRight size={15} /></button></div></div>
@@ -190,6 +228,7 @@ function App() {
 
       {productModalOpen && <ProductModal product={editingProduct} onClose={() => { setProductModalOpen(false); setEditingProduct(null) }} onSave={saveProduct} />}
       {productToDelete && <ConfirmDelete product={productToDelete} onCancel={() => setProductToDelete(null)} onConfirm={removeProduct} />}
+      {overviewGateOpen && <OverviewPasswordGate password={overviewPassword} setPassword={setOverviewPassword} error={overviewGateError} submitting={overviewGateSubmitting} onSubmit={unlockOverview} onCancel={() => setOverviewGateOpen(false)} />}
       {toast && <div className="toast"><span className="toast-check">✓</span>{toast}</div>}
     </div>
   )
@@ -202,6 +241,11 @@ function StatCard({ label, value, note, icon: Icon, tone, alert }) {
 function Status({ status }) {
   const cls = status === 'In stock' ? 'status-in' : status === 'Low stock' ? 'status-low' : status === 'Draft' ? 'status-draft' : 'status-out'
   return <span className={`status ${cls}`}><i />{status}</span>
+}
+
+function OverviewPasswordGate({ password, setPassword, error, submitting, onSubmit, onCancel }) {
+  const [showPassword, setShowPassword] = useState(false)
+  return <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onCancel()}><form className="overview-password-card" onSubmit={onSubmit}><div className="brand-mark login-brand">A<span>.</span></div><div className="eyebrow">ADMINISTRATOR ACCESS</div><h2>Unlock Overview</h2><p>Enter the Overview password to continue. Other sections do not ask for this password.</p><label className="field-label">Overview password<span className="password-input-wrap"><input autoFocus type={showPassword ? 'text' : 'password'} required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter Overview password" /><button type="button" className="password-visibility" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={15} /> : <Eye size={15} />}</button></span></label>{error && <div className="login-error">{error}</div>}<div className="overview-password-actions"><button type="button" className="button button-secondary" onClick={onCancel} disabled={submitting}>Cancel</button><button className="button button-primary" disabled={submitting}>{submitting ? 'Checking…' : 'Unlock Overview'}</button></div></form></div>
 }
 
 function ProductModal({ product, onClose, onSave }) {

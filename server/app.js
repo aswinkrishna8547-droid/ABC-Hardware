@@ -1,6 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import mongoose from 'mongoose'
+import { timingSafeEqual } from 'node:crypto'
 import { Customer, Product, Quotation } from './models.js'
 
 const app = express()
@@ -47,6 +48,17 @@ const quoteJson = (quote) => ({
 })
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected' }))
+
+app.post('/api/auth/overview-check', (req, res) => {
+  const configuredPassword = process.env.OVERVIEW_PASSWORD
+  if (!configuredPassword) return res.status(503).json({ error: 'The Overview password has not been configured.' })
+  const suppliedPassword = Buffer.from(String(req.body.password || ''))
+  const expectedPassword = Buffer.from(configuredPassword)
+  if (suppliedPassword.length !== expectedPassword.length || !timingSafeEqual(suppliedPassword, expectedPassword)) {
+    return res.status(401).json({ error: 'The Overview password is incorrect.' })
+  }
+  res.json({ authorized: true })
+})
 
 app.get('/api/products', async (_req, res, next) => {
   try {

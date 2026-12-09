@@ -15,6 +15,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  checkOverviewPassword: (password) => request('/auth/overview-check', { method: 'POST', body: JSON.stringify({ password }) }),
   products: () => request('/products'),
   createProduct: (product) => request('/products', { method: 'POST', body: JSON.stringify(product) }),
   updateProduct: (sku, product) => request(`/products/update?sku=${encodeURIComponent(sku)}`, { method: 'PATCH', body: JSON.stringify(product) }),

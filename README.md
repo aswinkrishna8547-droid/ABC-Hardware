@@ -26,4 +26,5 @@ The Vercel Functions in `api/` serve the Express API at the same origin under `/
 In the Vercel project settings, add these server-side environment variables for Production and Preview:
 
 - `MONGODB_URI`: the Atlas connection string for this app database.
+- `OVERVIEW_PASSWORD`: a separate password requested only when opening Overview. Inventory, Quotations, and Customers do not ask for it.
 If Atlas has an IP access list, allow the Vercel function's outbound access. Redeploy after changing environment variables.
