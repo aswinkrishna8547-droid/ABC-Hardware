@@ -206,6 +206,7 @@ function App() {
             <StatCard label="Stock value" value={money(products.reduce((sum, p) => sum + p.stock * p.price, 0))} note="At current selling price" icon={Sparkles} tone="blue" />
           </div>
           <div className="overview-note"><div className="overview-note-icon"><Boxes size={19} /></div><div><h2>Your inventory at a glance</h2><p>{products.length ? `${products.length} products across ${categories.length - 1} categories are currently in your catalogue.` : 'Add products to your inventory to start seeing stock summaries here.'}</p></div><button className="button button-secondary" onClick={() => setPage('Inventory')}>View catalogue <ChevronRight size={14} /></button></div>
+          <OverviewQuotationList quotes={savedQuotes} onViewAll={() => setPage('Quotations')} />
           <footer className="content-footer"><span>© 2026 ABC Hardware</span><span>Built for better business <Sparkles size={12} /></span></footer>
         </section> : page === 'Inventory' ? <section className="content inventory-page">
           <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> PRODUCT MANAGEMENT</div><h1>Inventory</h1><p className="page-subtitle">Browse products, check stock, and update your catalogue.</p></div><div className="header-buttons"><button className="button button-secondary" onClick={() => notify('Inventory export is ready to configure')}><ArrowDownToLine size={15} /> Export</button><button className="button button-primary" onClick={() => { setEditingProduct(null); setProductModalOpen(true) }}><Plus size={16} /> Add product</button></div></div>
@@ -271,7 +272,34 @@ function ConfirmDelete({ product, onCancel, onConfirm }) {
 }
 
 function QuotationHistory({ quotes, onCreate }) {
-  return <section className="content history-page"><div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> SALES WORKSPACE</div><h1>Quotations</h1><p className="page-subtitle">Create quotes and follow up on customer requests.</p></div><button className="button button-primary" onClick={onCreate}><Plus size={16} /> New quotation</button></div><div className="inventory-panel"><div className="panel-heading"><div><h2>Quotation history</h2><p>{quotes.length} saved {quotes.length === 1 ? 'quotation' : 'quotations'}</p></div></div>{quotes.length === 0 ? <div className="history-empty"><div className="empty-icon"><FileText size={21} /></div><h3>No quotations made yet</h3><p>Quotations you create for customers will appear here.</p><button className="button button-primary" onClick={onCreate}><Plus size={15} /> Create first quotation</button></div> : <div className="table-scroll"><table><thead><tr><th>QUOTE NUMBER</th><th>CUSTOMER</th><th>PREPARED BY</th><th>DATE</th><th>ITEMS</th><th>TOTAL</th><th>STATUS</th></tr></thead><tbody>{quotes.map((item) => <tr key={item.id}><td data-label="Quote number" className="quote-number">{item.id}</td><td data-label="Customer"><div className="history-customer"><strong>{item.customerName}</strong><span>{item.phone}</span></div></td><td data-label="Prepared by">{item.employee}</td><td data-label="Date">{new Date(item.createdAt).toLocaleDateString('en-IN')}</td><td data-label="Items">{item.items.length} {item.items.length === 1 ? 'item' : 'items'}</td><td data-label="Total" className="price-cell">{money(item.total)}</td><td data-label="Status"><Status status={item.status} /></td></tr>)}</tbody></table></div>}</div></section>
+  const [search, setSearch] = useState('')
+  const normalizedSearch = search.trim().toLowerCase()
+  const filteredQuotes = quotes.filter((quote) => {
+    if (!normalizedSearch) return true
+    const date = new Date(quote.createdAt)
+    const dateText = Number.isNaN(date.getTime()) ? '' : [
+      date.toLocaleDateString('en-IN'),
+      date.toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' }),
+      date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+      date.toISOString().slice(0, 10),
+    ].join(' ').toLowerCase()
+    return quote.customerName.toLowerCase().includes(normalizedSearch) || dateText.includes(normalizedSearch)
+  })
+  return <section className="content history-page"><div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> SALES WORKSPACE</div><h1>Quotations</h1><p className="page-subtitle">Create quotes and follow up on customer requests.</p></div><button className="button button-primary" onClick={onCreate}><Plus size={16} /> New quotation</button></div><div className="inventory-panel"><div className="panel-heading"><div><h2>Quotation history</h2><p>{filteredQuotes.length} of {quotes.length} {quotes.length === 1 ? 'quotation' : 'quotations'}</p></div></div><label className="search-box quotation-search"><Search size={16} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by customer or date..." aria-label="Search quotations by customer or date" /></label>{quotes.length === 0 ? <div className="history-empty"><div className="empty-icon"><FileText size={21} /></div><h3>No quotations made yet</h3><p>Quotations you create for customers will appear here.</p><button className="button button-primary" onClick={onCreate}><Plus size={15} /> Create first quotation</button></div> : filteredQuotes.length === 0 ? <div className="history-empty quotation-no-results"><h3>No matching quotations</h3><p>Try a customer name or a different date.</p></div> : <div className="table-scroll"><table><thead><tr><th>QUOTE NUMBER</th><th>CUSTOMER</th><th>PREPARED BY</th><th>DATE</th><th>ITEMS</th><th>TOTAL</th><th>STATUS</th></tr></thead><tbody>{filteredQuotes.map((item) => <tr key={item.id}><td data-label="Quote number" className="quote-number">{item.id}</td><td data-label="Customer"><div className="history-customer"><strong>{item.customerName}</strong><span>{item.phone}</span></div></td><td data-label="Prepared by">{item.employee}</td><td data-label="Date">{new Date(item.createdAt).toLocaleDateString('en-IN')}</td><td data-label="Items">{item.items.length} {item.items.length === 1 ? 'item' : 'items'}</td><td data-label="Total" className="price-cell">{money(item.total)}</td><td data-label="Status"><Status status={item.status} /></td></tr>)}</tbody></table></div>}</div></section>
+}
+
+function OverviewQuotationList({ quotes, onViewAll }) {
+  const monthGroups = useMemo(() => {
+    const groups = new Map()
+    for (const quote of quotes) {
+      const date = new Date(quote.createdAt)
+      const key = Number.isNaN(date.getTime()) ? 'unknown' : `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+      if (!groups.has(key)) groups.set(key, { key, label: key === 'unknown' ? 'Date unavailable' : date.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }), quotes: [] })
+      groups.get(key).quotes.push(quote)
+    }
+    return [...groups.values()].sort((a, b) => b.key.localeCompare(a.key))
+  }, [quotes])
+  return <div className="inventory-panel overview-quotation-panel"><div className="panel-heading"><div><h2>Quotations by month</h2><p>{quotes.length} total {quotes.length === 1 ? 'quotation' : 'quotations'}</p></div><button className="button button-light" onClick={onViewAll}>Search quotations <Search size={14} /></button></div>{monthGroups.length === 0 ? <div className="history-empty"><div className="empty-icon"><FileText size={21} /></div><h3>No quotations made yet</h3><p>Saved quotations will appear here, grouped by month.</p></div> : <div className="overview-month-groups">{monthGroups.map((group) => <section className="overview-month-group" key={group.key}><header className="overview-month-heading"><h3>{group.label}</h3><span>{group.quotes.length} {group.quotes.length === 1 ? 'quotation' : 'quotations'}</span></header><div className="overview-month-list">{group.quotes.map((quote) => <div className="overview-month-row" key={quote.id}><div className="overview-month-customer"><strong>{quote.customerName}</strong><span>{quote.id}</span></div><time dateTime={quote.createdAt}>{new Date(quote.createdAt).toLocaleDateString('en-IN')}</time><strong className="price-cell">{money(quote.total)}</strong><Status status={quote.status} /></div>)}</div></section>)}</div>}</div>
 }
 
 function CustomerHistory({ customers }) {
