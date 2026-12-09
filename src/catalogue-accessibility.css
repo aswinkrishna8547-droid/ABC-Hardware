@@ -1,0 +1,77 @@
+/* Enlarge the complete interface consistently for easier reading. */
+html { font-size: 18px; }
+body { zoom: 1.12; }
+
+/* Keep the product menu in the product cell, not in a separate Actions column. */
+.inventory-page th.actions-column { display: none !important; }
+.catalogue-product-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.catalogue-product-heading .product-cell-action { flex: 1 1 auto; width: auto; min-width: 0; }
+.catalogue-product-heading .row-actions { flex: 0 0 auto; }
+.product-cell-action { padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.product-cell-action:focus-visible { border-radius: 4px; outline: 2px solid #80a38c; outline-offset: 3px; }
+.selected-line { grid-template-columns: minmax(140px, 1fr) 95px 130px 90px 28px; }
+.selected-line label { display: grid; gap: 4px; color: #68716d; font-size: 11px; }
+.selected-line label input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid #e3e8e4; border-radius: 5px; color: #303a34; font-size: 12px; }
+.quote-price-error { color: #a94f4f; font-size: 11px; }
+
+@media (max-width: 760px) {
+  body { zoom: 1.12; }
+  .inventory-page .catalogue-product-heading { align-items: flex-start; width: 100%; padding-right: 2px; }
+  .inventory-page .catalogue-product-heading .row-actions { position: relative; }
+  .inventory-page .stock-menu { top: 38px; right: 0; left: auto; z-index: 10; }
+  .selected-line { grid-template-columns: minmax(0, 1fr) minmax(86px, 120px); gap: 8px; padding: 10px 0; }
+  .selected-line > .product-info { grid-column: 1 / -1; }
+  .selected-line > label { min-width: 0; }
+  .selected-line > strong { text-align: left; }
+  .selected-line .remove-line { justify-self: end; }
+}
+
+
+/* Compact mobile product cards. */
+@media (max-width: 760px) {
+  .inventory-page .table-scroll tbody { gap: 6px; padding: 6px; }
+  .inventory-page .table-scroll tr { align-content: start; }
+  .inventory-page .table-scroll td { min-height: 0; padding: 6px 9px !important; gap: 3px; justify-content: flex-start; }
+  .inventory-page .table-scroll td.product-column { min-height: 48px; padding: 7px 9px !important; }
+  .inventory-page .table-scroll td.product-column::before { display: none; }
+  .inventory-page .table-scroll td.stock-column,
+  .inventory-page .table-scroll td.price-column,
+  .inventory-page .table-scroll td.status-column,
+  .inventory-page .table-scroll td.category-column { min-height: 42px; }
+}
+
+
+/* Prevent mobile catalogue grid rows from stretching to viewport height. */
+@media (max-width: 760px) {
+  .inventory-page .table-scroll tbody { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 7px; padding: 6px; }
+  .inventory-page .table-scroll tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: min-content; align-content: start; align-items: start; height: auto !important; min-height: 0 !important; }
+  .inventory-page .table-scroll td { align-self: start; height: auto !important; min-height: 0 !important; padding: 6px 8px !important; gap: 3px; justify-content: flex-start; }
+  .inventory-page .table-scroll td.product-column { display: block; grid-column: 1 / -1; width: 100%; min-height: 0 !important; padding: 8px 10px !important; }
+  .inventory-page .table-scroll td.product-column::before { display: none; }
+  .inventory-page .catalogue-product-heading { position: relative; display: block; width: 100%; height: auto; min-height: 0; padding-right: 42px; }
+  .inventory-page .catalogue-product-heading .product-cell-action { display: flex; flex: none; align-items: center; width: 100%; height: auto; min-height: 38px; }
+  .inventory-page .catalogue-product-heading .row-actions { position: absolute; top: 0; right: 0; }
+  .inventory-page .stock-menu { top: 38px; right: 0; left: auto; }
+}
+
+
+/* Show both catalogue prices clearly. */
+.catalogue-pricing { display: grid; gap: 4px; line-height: 1.2; }
+.catalogue-pricing > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 5px; }
+.catalogue-pricing span { color: #5f6b64; font-size: 10px; }
+.catalogue-pricing strong { color: #202923; font-size: 12px; }
+.catalogue-pricing small { color: #6e7772; font-size: 10px; }
+
+@media (max-width: 760px) {
+  .inventory-page .catalogue-product-heading { display: grid; grid-template-columns: minmax(0, 1fr) 36px; align-items: start; gap: 6px; padding-right: 0; }
+  .inventory-page .catalogue-product-heading .product-cell-action { width: 100%; min-width: 0; flex: none; }
+  .inventory-page .catalogue-product-heading .row-actions { position: relative; top: auto; right: auto; justify-self: end; }
+}
+
+/* Keep catalogue action menus above neighbouring cards on narrow screens. */
+@media (max-width: 760px) {
+  .inventory-page .table-scroll { overflow: visible; }
+  .inventory-page .table-scroll tr.menu-open { position: relative; z-index: 20; }
+  .inventory-page .table-scroll tr.menu-open .row-actions { z-index: 21; }
+  .inventory-page .table-scroll .stock-menu { z-index: 22; }
+}

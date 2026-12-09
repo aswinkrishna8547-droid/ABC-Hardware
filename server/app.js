@@ -31,9 +31,13 @@ const productJson = (product) => ({
   unit: product.unit,
   stock: product.stock,
   price: product.price,
+  mrp: product.mrp ?? null,
+  ceilingPrice: product.ceilingPrice ?? null,
   initials: product.initials || product.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase(),
   color: product.color,
 })
+
+const productSkuFilter = (sku) => ({ sku: { $regex: `^${String(sku || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } })
 
 const quoteJson = (quote) => ({
   id: quote.quoteNumber,
@@ -69,11 +73,11 @@ app.get('/api/products', async (_req, res, next) => {
 
 app.post('/api/products', async (req, res, next) => {
   try {
-    const { sku, name, detail = '', category, unit, stock, price, color = 'sand' } = req.body
+    const { sku, name, detail = '', category, unit, stock, price, mrp = price, ceilingPrice = mrp, color = 'sand' } = req.body
     if (!sku?.trim() || !name?.trim() || !category?.trim() || !unit?.trim()) return res.status(400).json({ error: 'SKU, name, category, and unit are required.' })
-    if (!Number.isFinite(Number(stock)) || Number(stock) < 0 || !Number.isFinite(Number(price)) || Number(price) < 0) return res.status(400).json({ error: 'Stock and price must be valid non-negative numbers.' })
+    if (!Number.isFinite(Number(stock)) || Number(stock) < 0 || !Number.isFinite(Number(price)) || Number(price) < 0 || !Number.isFinite(Number(mrp)) || Number(mrp) < Number(price) || !Number.isFinite(Number(ceilingPrice)) || Number(ceilingPrice) < Number(price) || Number(ceilingPrice) > Number(mrp)) return res.status(400).json({ error: 'Enter valid prices in this order: selling price, ceiling price, then MRP.' })
     const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-    const product = await Product.create({ sku, name, detail, category, unit, stock: Number(stock), price: Number(price), initials, color })
+    const product = await Product.create({ sku, name, detail, category, unit, stock: Number(stock), price: Number(price), mrp: Number(mrp), ceilingPrice: Number(ceilingPrice), initials, color })
     res.status(201).json(productJson(product))
   } catch (error) {
     if (error.code === 11000) return res.status(409).json({ error: 'A product with that SKU already exists.' })
@@ -83,7 +87,7 @@ app.post('/api/products', async (req, res, next) => {
 
 app.patch('/api/products/:sku', async (req, res, next) => {
   try {
-    const allowed = ['name', 'detail', 'category', 'unit', 'stock', 'price']
+    const allowed = ['name', 'detail', 'category', 'unit', 'stock', 'price', 'mrp', 'ceilingPrice']
     const update = Object.fromEntries(Object.entries(req.body).filter(([key]) => allowed.includes(key)))
     if (Object.keys(update).length === 0) return res.status(400).json({ error: 'Provide at least one editable product field.' })
     if (update.name !== undefined && !String(update.name).trim()) return res.status(400).json({ error: 'Product name cannot be empty.' })
@@ -91,22 +95,32 @@ app.patch('/api/products/:sku', async (req, res, next) => {
     if (update.unit !== undefined && !String(update.unit).trim()) return res.status(400).json({ error: 'Unit cannot be empty.' })
     if (update.stock !== undefined && (!Number.isFinite(Number(update.stock)) || Number(update.stock) < 0)) return res.status(400).json({ error: 'Stock must be a non-negative number.' })
     if (update.price !== undefined && (!Number.isFinite(Number(update.price)) || Number(update.price) < 0)) return res.status(400).json({ error: 'Price must be a non-negative number.' })
+    if (update.mrp !== undefined && (!Number.isFinite(Number(update.mrp)) || Number(update.mrp) < 0)) return res.status(400).json({ error: 'MRP must be a non-negative number.' })
+    if (update.ceilingPrice !== undefined && (!Number.isFinite(Number(update.ceilingPrice)) || Number(update.ceilingPrice) < 0)) return res.status(400).json({ error: 'Ceiling price must be a non-negative number.' })
     if (update.name !== undefined) update.name = String(update.name).trim()
     if (update.category !== undefined) update.category = String(update.category).trim()
     if (update.detail !== undefined) update.detail = String(update.detail).trim()
     if (update.unit !== undefined) update.unit = String(update.unit).trim()
     if (update.stock !== undefined) update.stock = Number(update.stock)
     if (update.price !== undefined) update.price = Number(update.price)
+    if (update.mrp !== undefined) update.mrp = Number(update.mrp)
+    if (update.ceilingPrice !== undefined) update.ceilingPrice = Number(update.ceilingPrice)
+    const skuFilter = productSkuFilter(req.params.sku)
+    const currentProduct = await Product.findOne(skuFilter).select('price mrp ceilingPrice')
+    if (!currentProduct) return res.status(404).json({ error: 'Product not found.' })
+    const nextPrice = update.price ?? currentProduct.price
+    const nextMrp = update.mrp ?? currentProduct.mrp ?? nextPrice
+    const nextCeilingPrice = update.ceilingPrice ?? currentProduct.ceilingPrice ?? nextMrp
+    if (nextCeilingPrice < nextPrice || nextCeilingPrice > nextMrp) return res.status(400).json({ error: 'Prices must be ordered as selling price ≤ ceiling price ≤ MRP.' })
     if (update.name) update.initials = update.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
-    const product = await Product.findOneAndUpdate({ sku: req.params.sku.toUpperCase() }, { $set: update }, { new: true, runValidators: true })
-    if (!product) return res.status(404).json({ error: 'Product not found.' })
+    const product = await Product.findOneAndUpdate(skuFilter, { $set: update }, { new: true, runValidators: true })
     res.json(productJson(product))
   } catch (error) { next(error) }
 })
 
 app.delete('/api/products/:sku', async (req, res, next) => {
   try {
-    const product = await Product.findOneAndDelete({ sku: req.params.sku.toUpperCase() })
+    const product = await Product.findOneAndDelete(productSkuFilter(req.params.sku))
     if (!product) return res.status(404).json({ error: 'Product not found.' })
     res.json({ deleted: true, sku: product.sku })
   } catch (error) { next(error) }
@@ -116,7 +130,7 @@ app.patch('/api/products/:sku/stock', async (req, res, next) => {
   try {
     const delta = Number(req.body.delta)
     if (!Number.isFinite(delta) || delta === 0) return res.status(400).json({ error: 'Provide a non-zero stock adjustment.' })
-    const product = await Product.findOneAndUpdate({ sku: req.params.sku.toUpperCase(), stock: { $gte: Math.max(0, -delta) } }, { $inc: { stock: delta } }, { new: true, runValidators: true })
+    const product = await Product.findOneAndUpdate({ ...productSkuFilter(req.params.sku), stock: { $gte: Math.max(0, -delta) } }, { $inc: { stock: delta } }, { new: true, runValidators: true })
     if (!product) return res.status(404).json({ error: 'Product not found, or the adjustment would make stock negative.' })
     res.json(productJson(product))
   } catch (error) { next(error) }
@@ -161,7 +175,19 @@ app.post('/api/quotations', async (req, res, next) => {
           error.status = 400
           throw error
         }
-        return { productSku: product.sku, name: product.name, detail: product.detail, quantity, unit: requestedUnit, unitPrice: product.price, lineTotal: Number((quantity * product.price).toFixed(2)) }
+        const unitPrice = item.unitPrice === undefined ? product.price : Number(item.unitPrice)
+        if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+          const error = new Error('Quote price must be a valid non-negative amount.')
+          error.status = 400
+          throw error
+        }
+        const priceCeiling = product.ceilingPrice ?? product.mrp
+        if (priceCeiling != null && unitPrice > priceCeiling) {
+          const error = new Error(`Quote price cannot exceed the ceiling price of ${product.name}.`)
+          error.status = 400
+          throw error
+        }
+        return { productSku: product.sku, name: product.name, detail: product.detail, quantity, unit: requestedUnit, unitPrice, lineTotal: Number((quantity * unitPrice).toFixed(2)) }
       })
       const total = Number(quoteItems.reduce((sum, item) => sum + item.lineTotal, 0).toFixed(2))
       const customer = await Customer.findOneAndUpdate(

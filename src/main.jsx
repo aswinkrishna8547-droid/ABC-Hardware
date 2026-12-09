@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import './style.css'
 import './quotation-history.css'
+import './catalogue-accessibility.css'
 import './product-interactions.css'
 import './overview-password.css'
 

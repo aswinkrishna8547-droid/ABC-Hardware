@@ -8,6 +8,8 @@ const productSchema = new mongoose.Schema({
   unit: { type: String, required: true, trim: true },
   stock: { type: Number, required: true, min: 0, default: 0 },
   price: { type: Number, required: true, min: 0 },
+  mrp: { type: Number, min: 0 },
+  ceilingPrice: { type: Number, min: 0 },
   initials: { type: String, default: '' },
   color: { type: String, default: 'sand' },
 }, { timestamps: true })
