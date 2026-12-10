@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive, ArrowDownToLine, ArrowUpRight, Bell, Boxes, BriefcaseBusiness,
   ChevronLeft, ChevronRight, CircleHelp, Clock3, Command,
@@ -33,6 +33,8 @@ function App() {
   const [overviewPassword, setOverviewPassword] = useState('')
   const [overviewGateError, setOverviewGateError] = useState('')
   const [overviewGateSubmitting, setOverviewGateSubmitting] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const touchStartX = useRef(null)
   const [toast, setToast] = useState('')
   const [quote, setQuote] = useState([])
   const [savedQuotes, setSavedQuotes] = useState([])
@@ -80,6 +82,7 @@ function App() {
   useEffect(() => { refreshData() }, [])
 
   function navigateToPage(label) {
+    setSidebarOpen(false)
     if (label === 'Overview') {
       setOverviewPassword('')
       setOverviewGateError('')
@@ -179,8 +182,23 @@ function App() {
   }
   const quoteSearchResults = products.filter((product) => `${product.name} ${product.id} ${product.detail} ${product.category}`.toLowerCase().includes(quoteSearch.toLowerCase()))
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
+    <div
+      className="app-shell"
+      onTouchStart={(event) => { touchStartX.current = event.changedTouches[0]?.clientX ?? null }}
+      onTouchEnd={(event) => {
+        const startX = touchStartX.current
+        const endX = event.changedTouches[0]?.clientX
+        if (startX !== null && endX !== undefined) {
+          const deltaX = endX - startX
+          if (startX <= 28 && deltaX >= 55) setSidebarOpen(true)
+          else if (sidebarOpen && deltaX <= -55) setSidebarOpen(false)
+        }
+        touchStartX.current = null
+      }}
+    >
+      {!sidebarOpen && <button type="button" className="sidebar-edge-trigger" aria-label="Open navigation" onMouseEnter={() => setSidebarOpen(true)} onFocus={() => setSidebarOpen(true)} onClick={() => setSidebarOpen(true)} />}
+      {sidebarOpen && <button type="button" className="sidebar-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`} onMouseEnter={() => setSidebarOpen(true)} onMouseLeave={() => setSidebarOpen(false)}>
         <div className="brand-lockup"><div className="brand-mark">ABC</div><div><div className="brand-name">ABC Hardware</div><div className="brand-location">WAYANAD, Sulthan Bathery</div></div></div>
         <div className="workspace-label">WORKSPACE</div>
         <nav className="nav-list">
@@ -188,40 +206,110 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <div className="help-card"><div className="help-icon"><CircleHelp size={16} /></div><strong>Need a hand?</strong><span>Our team is here to help.</span><button onClick={() => notify('Support: hello@abchardware.in')}>Get support <ArrowUpRight size={13} /></button></div>
-          <button className="nav-item settings-item" onClick={() => notify('Settings are coming soon')}><Settings2 size={17} /><span>Settings</span></button>
+          <button className="nav-item settings-item" onClick={() => { setSidebarOpen(false); notify('Settings are coming soon') }}><Settings2 size={17} /><span>Settings</span></button>
         </div>
       </aside>
 
       <main className="main-area">
         {apiError && <div className="global-api-error"><strong>Database API unavailable</strong><span>{apiError}</span><button onClick={refreshData}>Retry connection</button></div>}
 
-        {page === 'Overview' ? <section className="content overview-page">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div></div><div className="header-buttons"></div></div>
-          <div className="stats-grid">
-            <StatCard label="Total products" value={String(products.length)} note={`Across ${categories.length - 1} categories`} icon={Boxes} tone="lavender" />
-            <StatCard label="Low stock" value={String(products.filter((p) => p.stock > 0 && p.stock <= 5).length)} note="Items need attention" icon={Archive} tone="peach" alert />
-            <StatCard label="Out of stock" value={String(products.filter((p) => p.stock === 0).length)} note="Review restocking" icon={PackagePlus} tone="mint" />
-            <StatCard label="Stock value" value={money(products.reduce((sum, p) => sum + p.stock * p.price, 0))} note="At current selling price" icon={Sparkles} tone="blue" />
-          </div>
-          
-          <OverviewQuotationList quotes={savedQuotes} onViewAll={() => setPage('Quotations')} />
-          <footer className="content-footer"><span>© 2026 ABC Hardware</span><span>Built for better business <Sparkles size={12} /></span></footer>
-        </section> : page === 'Inventory' ? <section className="content inventory-page">
-          <div className="welcome-row"><div><h1>Inventory</h1></div><div className="header-buttons"><button className="button button-primary" onClick={() => { setEditingProduct(null); setProductModalOpen(true) }}><Plus size={16} /> Add product</button></div></div>
-          <div className="inventory-search-block"><div><h2>Find a product</h2></div><label className="search-box catalogue-search"><Search size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory" /></label></div>
-          <div className="inventory-panel">
-            <div className="panel-heading"><div><h2>Product catalogue</h2><p>{filtered.length} {filtered.length === 1 ? 'product' : 'products'} found</p></div><div className="filter-group"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option>All stock</option><option>Low stock</option><option>Out of stock</option></select></div></div>
-            <div className="table-scroll"><table><thead><tr><th className="product-col">PRODUCT</th><th className="category-column">CATEGORY</th><th className="stock-column">STOCK LEVEL</th><th className="price-column">PRICE | MRP | CEILING</th><th className="status-column">STATUS</th></tr></thead><tbody>
-              {paginatedProducts.map((product) => <tr key={product.id} className={stockOpen === product.id ? 'product-row menu-open' : 'product-row'}><td data-label="Product" className="product-column"><div className="catalogue-product-heading"><button type="button" className="product-cell product-cell-action" aria-label={`Create a quotation with ${product.name}`} title="Create a quotation with this product" onClick={() => beginQuotation(product)}><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} <i>·</i> {product.detail}</span></div></button></div></td><td data-label="Category" className="category-column"><span className="category-pill">{product.category}</span></td><td data-label="Stock level" className="stock-column"><div className="stock-cell"><strong>{product.stock}</strong><span>{product.unit}{product.stock === 1 ? '' : 's'}</span><div className="stock-track"><i className={product.stock <= 5 ? 'low' : ''} style={{ width: `${Math.min(product.stock / 30 * 100, 100)}%` }} /></div></div></td><td data-label="Pricing" className="price-cell price-column"><div className="catalogue-pricing"><div><span>Selling price</span><strong>{money(product.price)}</strong><small> / {product.unit.toLowerCase()}</small></div><div><span>Ceiling price</span><strong>{product.ceilingPrice == null ? 'Not set' : money(product.ceilingPrice)}</strong></div><div><span>MRP</span><strong>{product.mrp == null ? 'Not set' : money(product.mrp)}</strong></div></div></td><td data-label="Status" className="status-column"><Status status={product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'} /></td><div className="row-actions"><button type="button" className="more-button" title="Product actions" aria-expanded={stockOpen === product.id} aria-label={`Actions for ${product.name}`} onClick={() => setStockOpen(stockOpen === product.id ? null : product.id)}><MoreHorizontal size={17} /></button>{stockOpen === product.id && <div className="stock-menu"><button type="button" onClick={() => openProductEditor(product)}>Edit product</button><strong>Adjust stock</strong><button type="button" onClick={() => adjustStock(product, 1)}>＋ Add one {product.unit.toLowerCase()}</button><button type="button" onClick={() => adjustStock(product, -1)}>− Remove one {product.unit.toLowerCase()}</button><div className="menu-divider" /><button type="button" className="delete-action" onClick={() => { setStockOpen(null); setProductToDelete(product) }}>Remove product</button></div>}</div></tr>)}
-              {filtered.length === 0 && <tr><td colSpan="6" className="empty-state">{dataLoading ? 'Loading inventory from MongoDB…' : 'No products found. Add your first product to start the inventory.'}</td></tr>}
-            </tbody></table></div>
-            <div className="table-footer"><span>Showing <strong>{filtered.length ? (inventoryPage - 1) * pageSize + 1 : 0}–{Math.min(inventoryPage * pageSize, filtered.length)}</strong> of <strong>{filtered.length}</strong> products</span><div className="pagination"><button aria-label="Previous page" onClick={() => setInventoryPage((current) => Math.max(1, current - 1))} disabled={inventoryPage <= 1}><ChevronLeft size={15} /></button><span className="page-indicator">Page {inventoryPage} of {pageCount}</span><button aria-label="Next page" onClick={() => setInventoryPage((current) => Math.min(pageCount, current + 1))} disabled={inventoryPage >= pageCount}><ChevronRight size={15} /></button></div></div>
-          </div>
-          <footer className="content-footer"><span>© 2026 ABC Hardware</span><span>Built for better business <Sparkles size={12} /></span></footer>
-        </section> : page === 'Quotations' ? <QuotationHistory quotes={savedQuotes} onCreate={() => beginQuotation()} /> : page === 'Customers' ? <CustomerHistory customers={customers} /> : page === 'New quotation' ? <section className="content quote-builder">
-          <div className="welcome-row"><div className="eyebrow"><h1>New quotation</h1><br/></div><button className="button button-secondary" onClick={() => setPage('Quotations')}><ChevronLeft size={15} /> Back to quotations</button></div>
-          {quoteStep === 'items' ? <div className="builder-card item-builder"><div className="builder-card-title"><h2>Add products to quotation</h2></div><label className="search-box product-search"><Search size={16} /><input autoFocus value={quoteSearch} onChange={(e) => setQuoteSearch(e.target.value)} placeholder="Search inventory" /></label><div className="search-results">{(quoteSearch ? quoteSearchResults : products).map((product) => { const added = quote.some((line) => line.id === product.id); return <div className="search-result" key={product.id}><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} · {product.detail}</span></div><div className="result-price">{money(product.price)}<span> / {product.unit.toLowerCase()}</span></div><button className={`result-add ${added ? 'added' : ''}`} title={added ? 'Already added' : 'Add product'} disabled={added} onClick={() => addToQuote(product)}>{added ? '✓' : <Plus size={17} />}</button></div>})}{quoteSearch && quoteSearchResults.length === 0 && <div className="empty-state">No products match “{quoteSearch}”.</div>}</div><div className="selected-items-heading"><div><h2>Quotation items</h2><p>{quote.length} {quote.length === 1 ? 'item' : 'items'} added</p></div><strong>{money(quote.reduce((sum, line) => sum + line.qty * line.price, 0))}</strong></div>{quote.length === 0 ? <div className="quote-empty builder-empty"><FileText size={19} /><span>Search for a product above and click + to add it.</span></div> : <div className="selected-items">{quote.map((line) => <div className="selected-line" key={line.id}><div className="product-info"><strong>{line.name}</strong><span>{line.id} · {line.ceilingPrice == null ? 'Ceiling not set' : `Ceiling ${money(line.ceilingPrice)}`} · {line.mrp == null ? 'MRP not set' : `MRP ${money(line.mrp)}`}</span></div><label>Quantity<input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`Quantity for ${line.name}`} value={line.qty} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} onChange={(e) => { const digits = e.target.value.match(/^\d+/)?.[0] || ''; setQuote((current) => current.map((item) => item.id === line.id ? { ...item, qty: digits ? Number(digits) : '' } : item)) }} onBlur={() => setQuote((current) => current.map((item) => item.id === line.id ? { ...item, qty: Math.max(1, Number(item.qty) || 1) } : item))} /></label><label>Quote price<input type="number" min="0" step="0.01" max={line.ceilingPrice ?? line.mrp ?? undefined} aria-label={`Quote price for ${line.name}`} value={line.price} onChange={(e) => setQuote((current) => current.map((item) => item.id === line.id ? { ...item, price: e.target.value === '' ? '' : Number(e.target.value) } : item))} /></label>{(line.ceilingPrice ?? line.mrp) != null && Number(line.price) > Number(line.ceilingPrice ?? line.mrp) && <small className="quote-price-error">Quote price cannot exceed the ceiling price.</small>}<strong>{money(line.qty * line.price)}</strong><button className="remove-line" onClick={() => setQuote(quote.filter((item) => item.id !== line.id))}>×</button></div>)}</div>}<div className="builder-actions"><button className="button button-secondary" onClick={() => setPage('Inventory')}><ChevronLeft size={15} /> Back to inventory</button><button className="button button-primary" disabled={!quote.length || quote.some((item) => !Number.isInteger(Number(item.qty)) || Number(item.qty) < 1) || quote.some((item) => !Number.isFinite(Number(item.price)) || Number(item.price) < 0 || ((item.ceilingPrice ?? item.mrp) != null && Number(item.price) > Number(item.ceilingPrice ?? item.mrp)))} onClick={() => setQuoteStep('details')}>Customer details <ChevronRight size={15} /></button></div></div> : <div className="builder-card"><div className="builder-card-title"><h2>Customer details</h2></div><div className="details-grid"><label className="field-label">Customer name <input value={quoteDetails.customerName} onChange={(e) => setQuoteDetails({ ...quoteDetails, customerName: e.target.value })} placeholder="Enter customer name" /></label><label className="field-label">Phone number <input type="tel" value={quoteDetails.phone} onChange={(e) => setQuoteDetails({ ...quoteDetails, phone: e.target.value })} placeholder="Enter phone number" /></label><label className="field-label full-field">Customer address <textarea value={quoteDetails.address} onChange={(e) => setQuoteDetails({ ...quoteDetails, address: e.target.value })} placeholder="House name, street, town, district, PIN code" /></label><label className="field-label">Prepared by (employee) <input value={quoteDetails.employee} onChange={(e) => setQuoteDetails({ ...quoteDetails, employee: e.target.value })} placeholder="Employee name" /></label></div><div className="builder-actions"><span></span><div className="header-buttons"><button className="button button-secondary" onClick={() => setQuoteStep('items')}><ChevronLeft size={15} /> Edit items</button><button className="button button-primary" disabled={!quote.length || !quoteDetails.customerName.trim() || !quoteDetails.phone.trim() || !quoteDetails.address.trim() || !quoteDetails.employee.trim() || quote.some((item) => !Number.isFinite(Number(item.price)) || Number(item.price) < 0 || ((item.ceilingPrice ?? item.mrp) != null && Number(item.price) > Number(item.ceilingPrice ?? item.mrp)))} onClick={saveQuotation}>Save quotation <ArrowUpRight size={14} /></button></div></div></div>}
-        </section> : null}
+        {page === 'Overview' ? 
+
+            <section className="content overview-page">
+              <div className="welcome-row"><div><div className="eyebrow"><span className="live-dot" /> STORE OVERVIEW</div></div><div className="header-buttons"></div></div>
+              <div className="stats-grid">
+                <StatCard label="Total products" value={String(products.length)} note={`Across ${categories.length - 1} categories`} icon={Boxes} tone="lavender" />
+                <StatCard label="Low stock" value={String(products.filter((p) => p.stock > 0 && p.stock <= 5).length)} note="Items need attention" icon={Archive} tone="peach" alert />
+                <StatCard label="Out of stock" value={String(products.filter((p) => p.stock === 0).length)} note="Review restocking" icon={PackagePlus} tone="mint" />
+                <StatCard label="Stock value" value={money(products.reduce((sum, p) => sum + p.stock * p.price, 0))} note="At current selling price" icon={Sparkles} tone="blue" />
+              </div>
+              <OverviewQuotationList quotes={savedQuotes} onViewAll={() => setPage('Quotations')} />
+              <footer className="content-footer"><span>© 2026 ABC Hardware</span><span>Built for better business <Sparkles size={12} /></span></footer>
+            </section> : page === 'Inventory' ? 
+
+            <section className="content inventory-page">
+              <div className="welcome-row"><div><h1>Inventory</h1></div><div className="header-buttons"><button className="button button-primary" onClick={() => { setEditingProduct(null); setProductModalOpen(true) }}><Plus size={16} /> Add product</button></div></div>
+              <div className="inventory-search-block"><div><h2>Find a product</h2></div><label className="search-box catalogue-search"><Search size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory" /></label></div>
+              <div className="inventory-panel">
+                <div className="panel-heading"><div><h2>Product catalogue</h2><p>{filtered.length} {filtered.length === 1 ? 'product' : 'products'} found</p></div><div className="filter-group"><select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select><select value={stockFilter} onChange={(event) => setStockFilter(event.target.value)}><option>All stock</option><option>Low stock</option><option>Out of stock</option></select></div></div>
+                <div className="table-scroll"><table><thead><tr><th className="product-col">PRODUCT</th><th className="category-column">CATEGORY</th><th className="stock-column">STOCK LEVEL</th><th className="price-column">PRICE | MRP | CEILING</th><th className="status-column">STATUS</th></tr></thead><tbody>
+                  {paginatedProducts.map((product) => <tr key={product.id} className={stockOpen === product.id ? 'product-row menu-open' : 'product-row'}><td data-label="Product" className="product-column"><div className="catalogue-product-heading"><button type="button" className="product-cell product-cell-action" aria-label={`Create a quotation with ${product.name}`} title="Create a quotation with this product" onClick={() => beginQuotation(product)}><div className={`product-thumb ${product.color}`}>{product.initials}</div><div className="product-info"><strong>{product.name}</strong><span>{product.id} <i>·</i> {product.detail}</span></div></button></div></td><td data-label="Category" className="category-column"><span className="category-pill">{product.category}</span></td><td data-label="Stock level" className="stock-column"><div className="stock-cell"><strong>{product.stock}</strong><span>{product.unit}{product.stock === 1 ? '' : 's'}</span><div className="stock-track"><i className={product.stock <= 5 ? 'low' : ''} style={{ width: `${Math.min(product.stock / 30 * 100, 100)}%` }} /></div></div></td><td data-label="Pricing" className="price-cell price-column"><div className="catalogue-pricing"><div><span>Selling price</span><strong>{money(product.price)}</strong><small> / {product.unit.toLowerCase()}</small></div><div><span>Ceiling price</span><strong>{product.ceilingPrice == null ? 'Not set' : money(product.ceilingPrice)}</strong></div><div><span>MRP</span><strong>{product.mrp == null ? 'Not set' : money(product.mrp)}</strong></div></div></td><td data-label="Status" className="status-column"><Status status={product.stock === 0 ? 'Out of stock' : product.stock <= 5 ? 'Low stock' : 'In stock'} /></td><div className="row-actions"><button type="button" className="more-button" title="Product actions" aria-expanded={stockOpen === product.id} aria-label={`Actions for ${product.name}`} onClick={() => setStockOpen(stockOpen === product.id ? null : product.id)}><MoreHorizontal size={17} /></button>{stockOpen === product.id && <div className="stock-menu"><button type="button" onClick={() => openProductEditor(product)}>Edit product</button><strong>Adjust stock</strong><button type="button" onClick={() => adjustStock(product, 1)}>＋ Add one {product.unit.toLowerCase()}</button><button type="button" onClick={() => adjustStock(product, -1)}>− Remove one {product.unit.toLowerCase()}</button><div className="menu-divider" /><button type="button" className="delete-action" onClick={() => { setStockOpen(null); setProductToDelete(product) }}>Remove product</button></div>}</div></tr>)}
+                  {filtered.length === 0 && <tr><td colSpan="6" className="empty-state">{dataLoading ? 'Loading inventory from MongoDB…' : 'No products found. Add your first product to start the inventory.'}</td></tr>}
+                </tbody></table></div>
+                <div className="table-footer"><span>Showing <strong>{filtered.length ? (inventoryPage - 1) * pageSize + 1 : 0}–{Math.min(inventoryPage * pageSize, filtered.length)}</strong> of <strong>{filtered.length}</strong> products</span><div className="pagination"><button aria-label="Previous page" onClick={() => setInventoryPage((current) => Math.max(1, current - 1))} disabled={inventoryPage <= 1}><ChevronLeft size={15} /></button><span className="page-indicator">Page {inventoryPage} of {pageCount}</span><button aria-label="Next page" onClick={() => setInventoryPage((current) => Math.min(pageCount, current + 1))} disabled={inventoryPage >= pageCount}><ChevronRight size={15} /></button></div></div>
+              </div>
+              <footer className="content-footer"><span>© 2026 ABC Hardware</span><span>Built for better business <Sparkles size={12} /></span></footer>
+            </section> : page === 'Quotations' ? 
+            
+            <QuotationHistory quotes={savedQuotes} onCreate={() => beginQuotation()} /> : page === 'Customers' ?
+            
+            <CustomerHistory customers={customers} /> : page === 'New quotation' ?
+             
+            <section className="content quote-builder">
+              {quoteStep === 'items' ? 
+                <div className="builder-card item-builder">
+                  <div className="builder-card-title">
+                    <h2>New Quotation</h2>
+                    <h4>Add products</h4>
+                  </div>
+                  <label className="search-box product-search">
+                    <Search size={16} />
+                    <input autoFocus value={quoteSearch} onChange={(e) => setQuoteSearch(e.target.value)} placeholder="Search inventory" />
+                  </label>
+                  <div className="search-results">{(quoteSearch ? quoteSearchResults : products).map((product) => { const added = quote.some((line) => line.id === product.id); return <div className="search-result" key={product.id}><div className={`product-thumb ${product.color}`}>{product.initials}</div>
+                  <div className="product-info">
+                    <strong>{product.name}</strong>
+                    <span>{product.id} · {product.detail}</span>
+                  </div>
+                  <div className="result-price">
+                    {money(product.price)}
+                      <span> / {product.unit.toLowerCase()}</span>
+                  </div>
+                  <button className={`result-add ${added ? 'added' : ''}`} title={added ? 'Already added' : 'Add product'} disabled={added} onClick={() => addToQuote(product)}>{added ? '✓' : <Plus size={17} />}</button>
+                  </div>})}
+                   {quoteSearch && quoteSearchResults.length === 0 && 
+                     <div className="empty-state">No products match “{quoteSearch}”.</div>}
+                  </div>
+                  
+                  <div className="selected-items-heading">
+                    <div>
+                      <h2>Quotation items</h2>
+                      <p>{quote.length} {quote.length === 1 ? 'item' : 'items'} added</p>
+                    </div>
+                        <strong>{money(quote.reduce((sum, line) => sum + line.qty * line.price, 0))}</strong>
+                  </div>
+                        {quote.length === 0 ? 
+                          <div className="quote-empty builder-empty">
+                            <FileText size={19} />
+                            <span>Search for a product above and click + to add it.</span>
+                          </div> : 
+                          <div className="selected-items">
+                            {quote.map((line) => 
+                              <div className="selected-line" key={line.id}>
+                                <div className="product-info">
+                                  <strong>{line.name}</strong>
+                                  <span>{line.id} <br/> 
+                                    {line.price == null ? 'Selling price: not set' : `Selling price: ${money(line.price)}`} <br/>
+                                    {line.ceilingPrice == null ? 'Ceiling price: not set' : `Ceiling: ${money(line.ceilingPrice)}`} <br/>
+                                    {line.mrp == null ? 'MRP: not set' : `MRP: ${money(line.mrp)}`}
+                                  </span>
+                                </div>
+                                  <label>Quantity
+                                    <input type="number" inputMode="numeric" pattern="[0-9]*" aria-label={`Quantity for ${line.name}`} value={line.qty} onFocus={(e) => e.currentTarget.select()} onClick={(e) => e.currentTarget.select()} onChange={(e) => { const digits = e.target.value.match(/^\d+/)?.[0] || ''; setQuote((current) => current.map((item) => item.id === line.id ? { ...item, qty: digits ? Number(digits) : '' } : item)) }} onBlur={() => setQuote((current) => current.map((item) => item.id === line.id ? { ...item, qty: Math.max(1, Number(item.qty) || 1) } : item))} />
+                                  </label><br/>
+                                  <label>Quote price
+                                    <input type="number" min="0" step="1" max={line.ceilingPrice ?? line.mrp ?? undefined} aria-label={`Quote price for ${line.name}`} value={line.price} onChange={(e) => setQuote((current) => current.map((item) => item.id === line.id ? { ...item, price: e.target.value === '' ? '' : Number(e.target.value) } : item))} />
+                                  </label>
+                                      {(line.ceilingPrice ?? line.mrp) != null && Number(line.price) > Number(line.ceilingPrice ?? line.mrp) && <small className="quote-price-error">Quote price cannot exceed the ceiling price.</small>}
+                                    <strong>{money(line.qty * line.price)}</strong><b><button className="remove-line" onClick={() => setQuote(quote.filter((item) => item.id !== line.id))}>×</button></b>
+                                </div>)}
+                              </div>}
+                              <div className="builder-actions">
+                                <button className="button button-secondary" onClick={() => setPage('Inventory')}><ChevronLeft size={15} /> Back to inventory</button>
+                                <button className="button button-primary" disabled={!quote.length || quote.some((item) => !Number.isInteger(Number(item.qty)) || Number(item.qty) < 1) || quote.some((item) => !Number.isFinite(Number(item.price)) || Number(item.price) < 0 || ((item.ceilingPrice ?? item.mrp) != null && Number(item.price) > Number(item.ceilingPrice ?? item.mrp)))} onClick={() => setQuoteStep('details')}>Customer details <ChevronRight size={15} /></button>
+                              </div>
+                            </div> : <div className="builder-card"><div className="builder-card-title"><h2>Customer details</h2></div><div className="details-grid"><label className="field-label">Customer name <input value={quoteDetails.customerName} onChange={(e) => setQuoteDetails({ ...quoteDetails, customerName: e.target.value })} placeholder="Enter customer name" /></label><label className="field-label">Phone number <input type="tel" value={quoteDetails.phone} onChange={(e) => setQuoteDetails({ ...quoteDetails, phone: e.target.value })} placeholder="Enter phone number" /></label><label className="field-label full-field">Customer address <textarea value={quoteDetails.address} onChange={(e) => setQuoteDetails({ ...quoteDetails, address: e.target.value })} placeholder="House name, street, town, district, PIN code" /></label><label className="field-label">Prepared by (employee) <input value={quoteDetails.employee} onChange={(e) => setQuoteDetails({ ...quoteDetails, employee: e.target.value })} placeholder="Employee name" /></label></div><div className="builder-actions"><span></span><div className="header-buttons"><button className="button button-secondary" onClick={() => setQuoteStep('items')}><ChevronLeft size={15} /> Edit items</button><button className="button button-primary" disabled={!quote.length || !quoteDetails.customerName.trim() || !quoteDetails.phone.trim() || !quoteDetails.address.trim() || !quoteDetails.employee.trim() || quote.some((item) => !Number.isFinite(Number(item.price)) || Number(item.price) < 0 || ((item.ceilingPrice ?? item.mrp) != null && Number(item.price) > Number(item.ceilingPrice ?? item.mrp)))} onClick={saveQuotation}>Save quotation <ArrowUpRight size={14} /></button></div></div></div>}
+             </section> : null}
       </main>
 
       {productModalOpen && <ProductModal product={editingProduct} categories={categories.slice(1)} onClose={() => { setProductModalOpen(false); setEditingProduct(null) }} onSave={saveProduct} />}

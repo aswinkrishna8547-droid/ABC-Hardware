@@ -6,9 +6,11 @@ import './quotation-history.css'
 import './catalogue-accessibility.css'
 import './product-interactions.css'
 import './overview-password.css'
+import './sidebar-drawer.css'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
   </React.StrictMode>,
 )
+

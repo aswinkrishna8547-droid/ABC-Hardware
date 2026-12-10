@@ -1,0 +1,62 @@
+/* Keep navigation tucked away until the user reaches the left edge. */
+.sidebar {
+  transform: translateX(-102%);
+  transition: transform 180ms ease;
+  z-index: 30;
+  box-shadow: 8px 0 28px rgb(20 38 28 / 14%);
+  pointer-events: none;
+}
+
+.sidebar.sidebar-open {
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.main-area { margin-left: 0 !important; }
+
+.sidebar-edge-trigger {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 18px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  z-index: 29;
+  touch-action: pan-y;
+}
+
+.sidebar-edge-trigger:focus-visible {
+  outline: 2px solid #4a805e;
+  outline-offset: -3px;
+}
+
+.sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgb(16 27 21 / 38%);
+  z-index: 20;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: min(280px, 84vw);
+    padding: 19px 12px 10px;
+  }
+
+  .sidebar.sidebar-open .brand-lockup { padding: 0 9px 28px; }
+  .sidebar.sidebar-open .brand-lockup > div:last-child,
+  .sidebar.sidebar-open .workspace-label,
+  .sidebar.sidebar-open .nav-item span,
+  .sidebar.sidebar-open .settings-item span { display: initial; }
+  .sidebar.sidebar-open .workspace-label { display: block; }
+  .sidebar.sidebar-open .help-card { display: flex; }
+  .sidebar.sidebar-open .nav-item { justify-content: flex-start; padding: 0 12px; }
+  .sidebar.sidebar-open .sidebar-bottom { display: grid; }
+  .sidebar.sidebar-open .settings-item { display: flex; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar { transition: none; }
+}
