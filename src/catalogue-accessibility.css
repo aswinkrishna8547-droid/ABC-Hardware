@@ -2,6 +2,30 @@
 html { font-size: 18px; }
 body { zoom: 1.12; }
 
+/* Keep compact interface copy readable after feature and mobile overrides. */
+body :where(small, th, td, p, label, button, input, select, textarea, time,
+  .product-info span, .history-customer span, .nav-count, .eyebrow,
+  .content-footer, .top-date, .breadcrumb, .status, .category-pill,
+  .help-card span, .profile-copy span, .stock-cell span, .price-cell span,
+  .table-footer, .page-indicator, .builder-actions > span,
+  .selected-line > label, .quote-stepper, .overview-month-heading span,
+  .overview-month-row time) {
+  font-size: max(14px, 0.875em) !important;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  body :where(small, th, td, p, label, button, input, select, textarea, time,
+    .product-info span, .history-customer span, .nav-count, .eyebrow,
+    .content-footer, .top-date, .breadcrumb, .status, .category-pill,
+    .help-card span, .profile-copy span, .stock-cell span, .price-cell span,
+    .table-footer, .page-indicator, .builder-actions > span,
+    .selected-line > label, .quote-stepper, .overview-month-heading span,
+    .overview-month-row time) {
+    font-size: max(13px, 0.875em) !important;
+  }
+}
+
 /* Keep the product menu in the product cell, not in a separate Actions column. */
 .inventory-page th.actions-column { display: none !important; }
 .catalogue-product-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Archive, ArrowDownToLine, ArrowUpRight, Bell, Boxes, BriefcaseBusiness,
-  ChevronLeft, ChevronRight, CircleHelp, Clock3, Command,
-  Eye, EyeOff, FileText, LayoutDashboard, MoreHorizontal, PackagePlus,
-  Plus, Search, Settings2, SlidersHorizontal, Sparkles,
+  Archive, ArrowUpRight, Boxes, BriefcaseBusiness,
+  ChevronLeft, ChevronRight, CircleHelp,
+  Eye, EyeOff, FileText, LayoutDashboard, Menu, MoreHorizontal, PackagePlus,
+  Plus, Search, Settings2, Sparkles,
 } from 'lucide-react'
 import { api } from './api.js'
 
 const navItems = [
   { label: 'Overview', icon: LayoutDashboard },
   { label: 'Inventory', icon: Boxes },
-  { label: 'Quotations', icon: FileText, count: '8' },
+  { label: 'Quotations', icon: FileText },
   { label: 'Customers', icon: BriefcaseBusiness },
 ]
 const money = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount)
@@ -211,6 +211,15 @@ function App() {
       </aside>
 
       <main className="main-area">
+        <button
+          type="button"
+          className="main-menu-button"
+          aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen((open) => !open)}
+        >
+          <Menu size={20} strokeWidth={1.8} />
+        </button>
         {apiError && <div className="global-api-error"><strong>Database API unavailable</strong><span>{apiError}</span><button onClick={refreshData}>Retry connection</button></div>}
 
         {page === 'Overview' ? 
